@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { Button } from '@/components/ui/button';
@@ -46,12 +46,28 @@ export function BuiltInModelManager({
   const [downloadProgress, setDownloadProgress] = useState<Record<string, number>>({});
   const [downloadProgressInfo, setDownloadProgressInfo] = useState<Record<string, DownloadProgressInfo>>({});
   const [downloadingModels, setDownloadingModels] = useState<Set<string>>(new Set());
+  const inFlightDownloadsRef = useRef<Set<string>>(new Set());
 
   const fetchModels = async () => {
     try {
       setIsLoading(true);
       const data = (await invoke('builtin_ai_list_models')) as ModelInfo[];
       setModels(data);
+
+      // Sync active downloads from backend truth (e.g. when switching tabs mid-download)
+      const backendActive = new Set<string>();
+      const backendProgress: Record<string, number> = {};
+      for (const m of data) {
+        if (m.status.type === 'downloading') {
+          backendActive.add(m.name);
+          inFlightDownloadsRef.current.add(m.name);
+          backendProgress[m.name] = m.status.progress ?? 0;
+        }
+      }
+      if (backendActive.size > 0) {
+        setDownloadingModels((prev) => new Set([...prev, ...backendActive]));
+        setDownloadProgress((prev) => ({ ...backendProgress, ...prev }));
+      }
 
       // Auto-select first available model if none selected
       if (data.length > 0 && !selectedModel) {
@@ -99,6 +115,7 @@ export function BuiltInModelManager({
 
         // Handle downloading status - restore downloadingModels state on modal reopen
         if (status === 'downloading') {
+          inFlightDownloadsRef.current.add(model);
           setDownloadingModels((prev) => {
             if (!prev.has(model)) {
               const newSet = new Set(prev);
@@ -111,6 +128,7 @@ export function BuiltInModelManager({
 
         // Handle completed status
         if (status === 'completed') {
+          inFlightDownloadsRef.current.delete(model);
           setDownloadingModels((prev) => {
             const newSet = new Set(prev);
             newSet.delete(model);
@@ -132,6 +150,7 @@ export function BuiltInModelManager({
 
         // Handle cancelled status
         if (status === 'cancelled') {
+          inFlightDownloadsRef.current.delete(model);
           setDownloadingModels((prev) => {
             const newSet = new Set(prev);
             newSet.delete(model);
@@ -152,6 +171,7 @@ export function BuiltInModelManager({
 
         // Handle error status
         if (status === 'error') {
+          inFlightDownloadsRef.current.delete(model);
           setDownloadingModels((prev) => {
             const newSet = new Set(prev);
             newSet.delete(model);
@@ -199,13 +219,20 @@ export function BuiltInModelManager({
   }, []);
 
   const downloadModel = async (modelName: string) => {
+    if (inFlightDownloadsRef.current.has(modelName) || downloadingModels.has(modelName)) {
+      return;
+    }
+
     try {
-      // Optimistically add to downloadingModels for immediate UI feedback
+      inFlightDownloadsRef.current.add(modelName);
+      // Optimistically add to downloadingModels and seed 0% progress for immediate UI feedback
       setDownloadingModels((prev) => new Set([...prev, modelName]));
+      setDownloadProgress((prev) => ({ ...prev, [modelName]: prev[modelName] ?? 0 }));
 
       await invoke('builtin_ai_download_model', { modelName });
     } catch (error) {
       console.error('Failed to download model:', error);
+      inFlightDownloadsRef.current.delete(modelName);
 
       // Check if this is a cancellation error (starts with "CANCELLED:")
       const errorMsg = String(error);
@@ -223,6 +250,10 @@ export function BuiltInModelManager({
         newSet.delete(modelName);
         return newSet;
       });
+      setDownloadProgress((prev) => {
+        const { [modelName]: _, ...rest } = prev;
+        return rest;
+      });
 
       // Refresh model list to get updated Error status from backend
       fetchModels();
@@ -233,10 +264,19 @@ export function BuiltInModelManager({
     try {
       await invoke('builtin_ai_cancel_download', { modelName });
       toast.info(`Download of ${modelName} cancelled`);
+      inFlightDownloadsRef.current.delete(modelName);
       setDownloadingModels((prev) => {
         const newSet = new Set(prev);
         newSet.delete(modelName);
         return newSet;
+      });
+      setDownloadProgress((prev) => {
+        const { [modelName]: _, ...rest } = prev;
+        return rest;
+      });
+      setDownloadProgressInfo((prev) => {
+        const { [modelName]: _, ...rest } = prev;
+        return rest;
       });
     } catch (error) {
       console.error('Failed to cancel download:', error);
@@ -257,8 +297,8 @@ export function BuiltInModelManager({
   // Don't show loading spinner if we have downloads in progress - show the model list instead
   if (isLoading && downloadingModels.size === 0) {
     return (
-      <div className="text-center py-8 text-muted-foreground">
-        <RefreshCw className="mx-auto h-8 w-8 animate-spin mb-2" />
+      <div className="text-center py-8 text-muted-foreground" role="status">
+        <RefreshCw className="mx-auto h-8 w-8 animate-spin motion-reduce:animate-none mb-2" aria-hidden="true" />
         Loading models...
       </div>
     );
@@ -421,14 +461,16 @@ export function BuiltInModelManager({
                   {/* Available - Show small trash icon (only if not currently selected) */}
                   {isAvailable && !modelIsDownloading && selectedModel !== model.name && (
                     <button
-                      className="p-2 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-destructive"
+                      type="button"
+                      className="p-2 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       onClick={(e) => {
                         e.stopPropagation();
                         deleteModel(model.name);
                       }}
+                      aria-label={`Delete ${model.display_name || model.name}`}
                       title="Delete model"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
                   )}
                 </div>

@@ -39,20 +39,20 @@ export interface ModelDisplayInfo {
 
 export const MODEL_DISPLAY_CONFIG: Record<string, ModelDisplayInfo> = {
   'parakeet-tdt-0.6b-v3-int8': {
-    friendlyName: 'Lightning',
+    friendlyName: 'Parakeet v3 (Lightning)',
     icon: '⚡',
     tagline: 'Real time • Best for speed, great accuracy',
     recommended: true,
     tier: 'fastest'
   },
   'parakeet-tdt-0.6b-v2-int8': {
-    friendlyName: 'Compact',
+    friendlyName: 'Parakeet v2 (Compact)',
     icon: '📦',
     tagline: 'Real time • Smaller size',
     tier: 'balanced'
   },
   'parakeet-tdt-0.6b-v3-fp32': {
-    friendlyName: 'Precise',
+    friendlyName: 'Parakeet v3 (Precise)',
     icon: '🎯',
     tagline: '20x real-time • Higher accuracy',
     tier: 'precise'

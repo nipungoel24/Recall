@@ -18,7 +18,7 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Switch } from '@/components/ui/switch';
-import { Lock, Unlock, Eye, EyeOff, RefreshCw, CheckCircle2, XCircle, ChevronDown, ChevronUp, Download, ExternalLink, Check, ChevronsUpDown } from 'lucide-react';
+import { Lock, Unlock, Eye, EyeOff, RefreshCw, CheckCircle2, XCircle, ChevronDown, ChevronUp, Download, ExternalLink, Check, ChevronsUpDown, ArrowRight, Loader2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   Command,
@@ -108,6 +108,7 @@ interface ModelSettingsModalProps {
   onSave: (config: ModelConfig) => void;
   skipInitialFetch?: boolean; // Optional: skip fetching config from backend if parent manages it
   layout?: 'inline' | 'dialog';
+  onNavigateToModels?: () => void;
 }
 
 export function ModelSettingsModal({
@@ -116,6 +117,7 @@ export function ModelSettingsModal({
   onSave,
   skipInitialFetch = false,
   layout = 'inline',
+  onNavigateToModels,
 }: ModelSettingsModalProps) {
   // Use ConfigContext if available, fallback to props for backward compatibility
   const configContext = useConfig();
@@ -491,8 +493,8 @@ export function ModelSettingsModal({
     }
   };
 
-  const loadBuiltinAiModels = async () => {
-    if (builtinAiModels.length > 0) return; // Already loaded
+  const loadBuiltinAiModels = async (force = false) => {
+    if (!force && builtinAiModels.length > 0) return; // Already loaded
 
     try {
       const data = (await invoke('builtin_ai_list_models')) as any[];
@@ -510,6 +512,13 @@ export function ModelSettingsModal({
       toast.error('Failed to load Built-in AI models');
     }
   };
+
+  // Ensure Built-in AI models are loaded whenever provider is builtin-ai (including initial mount)
+  useEffect(() => {
+    if (modelConfig.provider === 'builtin-ai') {
+      loadBuiltinAiModels(true);
+    }
+  }, [modelConfig.provider]);
 
   // Fetch OpenAI models from API
   const loadOpenAIModels = async (key: string | null) => {
@@ -791,9 +800,11 @@ export function ModelSettingsModal({
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-4">
-        <h3 className="text-lg font-semibold">Model Settings</h3>
-      </div>
+      {!onNavigateToModels && (
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="text-lg font-semibold">Model Settings</h3>
+        </div>
+      )}
 
       <div className="space-y-4">
         <div>
@@ -1350,14 +1361,95 @@ export function ModelSettingsModal({
 
         {/* Built-in AI Models Section */}
         {modelConfig.provider === 'builtin-ai' && (
-          <div className="mt-6">
-            <BuiltInModelManager
-              selectedModel={modelConfig.model}
-              layout={layout}
-              onModelSelect={(model) =>
-                setModelConfig((prev: ModelConfig) => ({ ...prev, model }))
-              }
-            />
+          <div className="mt-5">
+            {onNavigateToModels ? (() => {
+              const installedBuiltIn = builtinAiModels.filter((m: any) => m.status?.type === 'available');
+              const selectedBuiltIn = builtinAiModels.find((m: any) => m.name === modelConfig.model);
+              const selectedStatus = selectedBuiltIn?.status?.type;
+              return (
+                <div className="rounded-lg border border-border bg-card p-4 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-muted-foreground">Active Built-in Model</div>
+                      <div className="text-sm font-semibold text-foreground truncate mt-0.5">
+                        {selectedBuiltIn?.display_name || modelConfig.model || 'No model selected'}
+                      </div>
+                    </div>
+                    <div className="shrink-0">
+                      {selectedStatus === 'available' ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-success/10 text-success border border-success/20">
+                          <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          Installed & Ready
+                        </span>
+                      ) : selectedStatus === 'downloading' ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-primary/10 text-primary border border-primary/20">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                          Downloading
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-warning/10 text-warning border border-warning/30">
+                          <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                          Download Required
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {installedBuiltIn.length > 0 ? (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-medium text-muted-foreground">
+                        Switch Installed Built-in Model
+                      </Label>
+                      <Select
+                        value={selectedStatus === 'available' ? modelConfig.model : ''}
+                        onValueChange={(model) =>
+                          setModelConfig((prev: ModelConfig) => ({ ...prev, model }))
+                        }
+                      >
+                        <SelectTrigger className="focus:ring-1 focus:ring-primary focus-visible:border-ring">
+                          <SelectValue placeholder="Choose an installed offline model" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {installedBuiltIn.map((m: any) => (
+                            <SelectItem key={m.name} value={m.name}>
+                              {m.display_name || m.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      No built-in summary models are downloaded yet. Open the Model Library to download an offline summary model.
+                    </p>
+                  )}
+
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-3 border-t border-border">
+                    <span className="text-xs text-muted-foreground">
+                      Download, cancel, or remove built-in summary models in the Model Library.
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={onNavigateToModels}
+                      className="shrink-0"
+                    >
+                      Manage Models
+                      <ArrowRight className="w-3.5 h-3.5 ml-1.5" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </div>
+              );
+            })() : (
+              <BuiltInModelManager
+                selectedModel={modelConfig.model}
+                layout={layout}
+                onModelSelect={(model) =>
+                  setModelConfig((prev: ModelConfig) => ({ ...prev, model }))
+                }
+              />
+            )}
           </div>
         )}
       </div>

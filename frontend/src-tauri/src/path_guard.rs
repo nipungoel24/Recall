@@ -203,6 +203,42 @@ pub async fn recording_roots<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Ve
     }
 
     roots.push(crate::audio::recording_preferences::get_default_recordings_folder());
+
+    // Ensure historical default folders remain permitted if they exist on disk
+    #[cfg(target_os = "windows")]
+    if let Some(music_dir) = dirs::audio_dir() {
+        let legacy = music_dir.join(crate::brand_paths::LEGACY_RECORDINGS_DIR_NAME);
+        if legacy.exists() {
+            roots.push(legacy);
+        }
+        let kebab = music_dir.join("recall-recordings");
+        if kebab.exists() {
+            roots.push(kebab);
+        }
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(movies_dir) = dirs::video_dir() {
+        let legacy = movies_dir.join(crate::brand_paths::LEGACY_RECORDINGS_DIR_NAME);
+        if legacy.exists() {
+            roots.push(legacy);
+        }
+        let kebab = movies_dir.join("recall-recordings");
+        if kebab.exists() {
+            roots.push(kebab);
+        }
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    if let Some(doc_dir) = dirs::document_dir() {
+        let legacy = doc_dir.join(crate::brand_paths::LEGACY_RECORDINGS_DIR_NAME);
+        if legacy.exists() {
+            roots.push(legacy);
+        }
+        let kebab = doc_dir.join("recall-recordings");
+        if kebab.exists() {
+            roots.push(kebab);
+        }
+    }
+
     roots.retain(|r| !r.as_os_str().is_empty());
     roots
 }

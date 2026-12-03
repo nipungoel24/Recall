@@ -39,15 +39,16 @@ impl Default for RecordingPreferences {
     }
 }
 
-/// Get the default recordings folder based on platform
+/// Get the default recordings folder based on platform.
 ///
-/// Fresh installs use `recall-recordings`. Pre-rename installs that already
-/// have a `meetily-recordings` folder keep using it (see
-/// `crate::brand_paths`) so existing recordings stay discoverable.
+/// Fresh installs use `Recall Recordings` (preserving an existing
+/// `recall-recordings` folder if present). Historical files in the legacy
+/// recordings directory remain readable via `path_guard::recording_roots()`
+/// without mixing new Recall recordings into legacy directories.
 pub fn get_default_recordings_folder() -> PathBuf {
     #[cfg(target_os = "windows")]
     {
-        // Windows: %USERPROFILE%\Music\recall-recordings
+        // Windows: %USERPROFILE%\Music\Recall Recordings
         if let Some(music_dir) = dirs::audio_dir() {
             crate::brand_paths::default_recordings_folder_under(music_dir)
         } else {
@@ -60,7 +61,7 @@ pub fn get_default_recordings_folder() -> PathBuf {
 
     #[cfg(target_os = "macos")]
     {
-        // macOS: ~/Movies/recall-recordings
+        // macOS: ~/Movies/Recall Recordings
         if let Some(movies_dir) = dirs::video_dir() {
             crate::brand_paths::default_recordings_folder_under(movies_dir)
         } else {
@@ -73,7 +74,7 @@ pub fn get_default_recordings_folder() -> PathBuf {
 
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     {
-        // Linux/Others: ~/Documents/recall-recordings
+        // Linux/Others: ~/Documents/Recall Recordings
         crate::brand_paths::default_recordings_folder_under(
             dirs::document_dir().unwrap_or_else(|| PathBuf::from(".")),
         )
@@ -249,13 +250,24 @@ pub async fn open_recordings_folder<R: Runtime>(app: AppHandle<R>) -> Result<(),
 
 #[tauri::command]
 pub async fn select_recording_folder<R: Runtime>(
-    _app: AppHandle<R>,
+    app: AppHandle<R>,
 ) -> Result<Option<String>, String> {
-    // Use Tauri's dialog to select folder
-    // For now, return None - this would need to be implemented with tauri-plugin-dialog
-    // when it's available in the Cargo.toml
-    warn!("Folder selection not yet implemented - using dialog plugin");
-    Ok(None)
+    use tauri_plugin_dialog::DialogExt;
+    info!("Opening folder selection dialog for recordings folder");
+    let app_clone = app.clone();
+    let folder_path =
+        tokio::task::spawn_blocking(move || app_clone.dialog().file().blocking_pick_folder())
+            .await
+            .map_err(|e| format!("Folder dialog task failed: {}", e))?;
+
+    if let Some(path) = folder_path {
+        let path_str = path.to_string();
+        info!("User selected recordings folder: {}", path_str);
+        Ok(Some(path_str))
+    } else {
+        info!("User cancelled folder selection");
+        Ok(None)
+    }
 }
 
 // Backend selection commands

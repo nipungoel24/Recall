@@ -11,9 +11,10 @@ import { configService } from '@/services/configService';
 
 interface SummaryModelSettingsProps {
   refetchTrigger?: number; // Change this to trigger refetch
+  onNavigateToModels?: () => void;
 }
 
-export function SummaryModelSettings({ refetchTrigger }: SummaryModelSettingsProps) {
+export function SummaryModelSettings({ refetchTrigger, onNavigateToModels }: SummaryModelSettingsProps) {
   const [modelConfig, setModelConfig] = useState<ModelConfig>({
     provider: 'ollama',
     model: 'llama3.2:latest',
@@ -124,10 +125,10 @@ export function SummaryModelSettings({ refetchTrigger }: SummaryModelSettingsPro
   return (
     <div className='flex flex-col gap-4'>
       <div className="bg-surface rounded-lg border border-border p-6 shadow-sm">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           <div>
-            <h3 id="auto-summary-heading" className="text-section-title text-foreground mb-2">Auto Summary</h3>
-            <p className="text-sm text-muted-foreground">Auto Generating summary after meeting completion(Stopping)</p>
+            <h3 id="auto-summary-heading" className="text-section-title text-foreground mb-1">Auto Summary</h3>
+            <p className="text-sm text-muted-foreground">Automatically generate a summary when a recording stops.</p>
           </div>
           <Switch
             id="auto-summary"
@@ -141,9 +142,9 @@ export function SummaryModelSettings({ refetchTrigger }: SummaryModelSettingsPro
       <SummaryLanguageSettings />
 
       <div className="bg-surface rounded-lg border border-border p-6 shadow-sm">
-        <h3 className="text-section-title text-foreground mb-4">Summary Model Configuration</h3>
-        <p className="text-sm text-muted-foreground mb-6">
-          Configure the AI model used for generating meeting summaries.
+        <h3 className="text-section-title text-foreground mb-1">Summary Model Configuration</h3>
+        <p className="text-sm text-muted-foreground mb-5">
+          Configure the AI provider and active model used for meeting summaries and daily briefs.
         </p>
 
         <ModelSettingsModal
@@ -151,6 +152,7 @@ export function SummaryModelSettings({ refetchTrigger }: SummaryModelSettingsPro
           setModelConfig={setModelConfig}
           onSave={handleSaveModelConfig}
           skipInitialFetch={true}
+          onNavigateToModels={onNavigateToModels}
         />
       </div>
     </div>

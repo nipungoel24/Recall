@@ -33,6 +33,8 @@ export function ModelManager({
   const [error, setError] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(false);
   const [downloadingModels, setDownloadingModels] = useState<Set<string>>(new Set());
+  const inFlightDownloadsRef = useRef<Set<string>>(new Set());
+  const modelsRef = useRef<ModelInfo[]>([]);
   const [hasUserSelection, setHasUserSelection] = useState(false);
 
   // Refs for stable callbacks
@@ -42,11 +44,15 @@ export function ModelManager({
   // Progress throttle map to prevent rapid updates
   const progressThrottleRef = useRef<Map<string, { progress: number; timestamp: number }>>(new Map());
 
-  // Update refs when props change
+  // Update refs when props/state change
   useEffect(() => {
     onModelSelectRef.current = onModelSelect;
     autoSaveRef.current = autoSave;
   }, [onModelSelect, autoSave]);
+
+  useEffect(() => {
+    modelsRef.current = models;
+  }, [models]);
 
   // Load persisted downloading state from localStorage
   const getPersistedDownloadingModels = (): Set<string> => {
@@ -77,30 +83,28 @@ export function ModelManager({
         await WhisperAPI.init();
         const modelList = await WhisperAPI.getAvailableModels();
 
-        // Apply persisted downloading states
+        // Sync active downloads from backend truth and clean stale persisted entries
         const persistedDownloading = getPersistedDownloadingModels();
+        const activeFromBackend = new Set<string>();
         const modelsWithDownloadState = modelList.map(model => {
-          if (persistedDownloading.has(model.name) && model.status !== 'Available') {
-            if (typeof model.status === 'object' && 'Corrupted' in model.status) {
-              updateDownloadingModels(prev => {
-                const newSet = new Set(prev);
-                newSet.delete(model.name);
-                return newSet;
-              });
-              return model;
-            } else if (model.status === 'Missing') {
-              updateDownloadingModels(prev => {
-                const newSet = new Set(prev);
-                newSet.delete(model.name);
-                return newSet;
-              });
-              return model;
-            } else {
-              return { ...model, status: { Downloading: 0 } as ModelStatus };
-            }
+          if (typeof model.status === 'object' && 'Downloading' in model.status) {
+            activeFromBackend.add(model.name);
+            inFlightDownloadsRef.current.add(model.name);
+            return model;
+          }
+          if (persistedDownloading.has(model.name)) {
+            updateDownloadingModels(prev => {
+              const newSet = new Set(prev);
+              newSet.delete(model.name);
+              return newSet;
+            });
           }
           return model;
         });
+
+        if (activeFromBackend.size > 0) {
+          updateDownloadingModels(prev => new Set([...prev, ...activeFromBackend]));
+        }
 
         setModels(modelsWithDownloadState);
         setInitialized(true);
@@ -117,7 +121,7 @@ export function ModelManager({
     };
 
     initializeModels();
-  }, [initialized, selectedModel, onModelSelect]);
+  }, [initialized]);
 
   // Set up event listeners for download progress
   useEffect(() => {
@@ -161,7 +165,7 @@ export function ModelManager({
         'model-download-complete',
         (event) => {
           const { modelName } = event.payload;
-          const model = models.find(m => m.name === modelName);
+          const model = modelsRef.current.find(m => m.name === modelName);
           const displayName = getDisplayName(modelName);
 
           setModels(prevModels =>
@@ -172,7 +176,8 @@ export function ModelManager({
             )
           );
 
-          setDownloadingModels(prev => {
+          inFlightDownloadsRef.current.delete(modelName);
+          updateDownloadingModels(prev => {
             const newSet = new Set(prev);
             newSet.delete(modelName);
             return newSet;
@@ -211,7 +216,8 @@ export function ModelManager({
             )
           );
 
-          setDownloadingModels(prev => {
+          inFlightDownloadsRef.current.delete(modelName);
+          updateDownloadingModels(prev => {
             const newSet = new Set(prev);
             newSet.delete(modelName);
             return newSet;
@@ -260,6 +266,7 @@ export function ModelManager({
     try {
       await WhisperAPI.cancelDownload(modelName);
 
+      inFlightDownloadsRef.current.delete(modelName);
       updateDownloadingModels(prev => {
         const newSet = new Set(prev);
         newSet.delete(modelName);
@@ -290,11 +297,12 @@ export function ModelManager({
   };
 
   const downloadModel = async (modelName: string) => {
-    if (downloadingModels.has(modelName)) return;
+    if (inFlightDownloadsRef.current.has(modelName) || downloadingModels.has(modelName)) return;
 
     const displayName = getDisplayName(modelName);
 
     try {
+      inFlightDownloadsRef.current.add(modelName);
       updateDownloadingModels(prev => new Set([...prev, modelName]));
 
       setModels(prevModels =>
@@ -313,6 +321,7 @@ export function ModelManager({
       await WhisperAPI.downloadModel(modelName);
     } catch (err) {
       console.error('Download failed:', err);
+      inFlightDownloadsRef.current.delete(modelName);
       updateDownloadingModels(prev => {
         const newSet = new Set(prev);
         newSet.delete(modelName);

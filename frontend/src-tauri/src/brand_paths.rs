@@ -95,27 +95,25 @@ pub fn resolve_env(primary: &str, legacy: &str) -> Option<String> {
 }
 
 /// Default recordings folder name for fresh installs.
-pub const CURRENT_RECORDINGS_DIR_NAME: &str = "recall-recordings";
+pub const CURRENT_RECORDINGS_DIR_NAME: &str = "Recall Recordings";
 /// Legacy default recordings folder name (pre-rename installs).
 pub const LEGACY_RECORDINGS_DIR_NAME: &str = "meetily-recordings";
 
 /// Resolve the default recordings folder under `base`.
 ///
-/// Fresh installs get `recall-recordings`. When only the legacy
-/// `meetily-recordings` folder exists (pre-rename install), keep using it so
-/// the user's existing recordings stay where the app looks for them.
+/// Fresh Recall Desktop installs use `Recall Recordings` even when a separate
+/// legacy `meetily-recordings` folder exists on disk, so new Recall recordings
+/// never mix into Meetily's folder. Pre-space Recall installs that already have
+/// `recall-recordings` keep using it. Historical files in `meetily-recordings`
+/// remain readable through `path_guard::recording_roots()`.
 pub fn default_recordings_folder_under(base: PathBuf) -> PathBuf {
     let current = base.join(CURRENT_RECORDINGS_DIR_NAME);
     if current.exists() {
         return current;
     }
-    let legacy = base.join(LEGACY_RECORDINGS_DIR_NAME);
-    if legacy.exists() {
-        log::info!(
-            "Using legacy recordings folder for compatibility: {}",
-            legacy.display()
-        );
-        return legacy;
+    let kebab = base.join("recall-recordings");
+    if kebab.exists() {
+        return kebab;
     }
     current
 }
@@ -198,5 +196,45 @@ mod tests {
         );
         std::env::remove_var("MEETILY_DATA_DIR");
         assert_eq!(resolve_app_data_dir_from_env(), None);
+    }
+
+    #[test]
+    fn test_default_recordings_folder_uses_recall_recordings_on_fresh_install() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let resolved = default_recordings_folder_under(dir.path().to_path_buf());
+        assert_eq!(resolved, dir.path().join(CURRENT_RECORDINGS_DIR_NAME));
+    }
+
+    #[test]
+    fn test_default_recordings_folder_does_not_default_into_legacy_meetily_folder() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        std::fs::create_dir_all(dir.path().join(LEGACY_RECORDINGS_DIR_NAME))
+            .expect("create legacy folder");
+        let resolved = default_recordings_folder_under(dir.path().to_path_buf());
+        assert_eq!(
+            resolved,
+            dir.path().join(CURRENT_RECORDINGS_DIR_NAME),
+            "new Recall installs must default to Recall Recordings even when meetily-recordings exists"
+        );
+    }
+
+    #[test]
+    fn test_default_recordings_folder_preserves_existing_kebab_recall_folder() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let kebab = dir.path().join("recall-recordings");
+        std::fs::create_dir_all(&kebab).expect("create recall-recordings");
+        let resolved = default_recordings_folder_under(dir.path().to_path_buf());
+        assert_eq!(resolved, kebab);
+    }
+
+    #[test]
+    fn test_default_recordings_folder_prefers_recall_recordings_when_both_exist() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let current = dir.path().join(CURRENT_RECORDINGS_DIR_NAME);
+        let kebab = dir.path().join("recall-recordings");
+        std::fs::create_dir_all(&current).expect("create Recall Recordings");
+        std::fs::create_dir_all(&kebab).expect("create recall-recordings");
+        let resolved = default_recordings_folder_under(dir.path().to_path_buf());
+        assert_eq!(resolved, current);
     }
 }

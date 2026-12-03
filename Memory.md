@@ -2097,3 +2097,27 @@ recoverable checkpoints are left on disk. It is never reported as saved.
 - **Parallel Non-Destructive Installation:** Installed cleanly to `C:\Users\Nipun\AppData\Local\Recall Desktop` with Start Menu shortcut `Recall Desktop.lnk`. Preserved legacy Meetily installation at `C:\Users\Nipun\AppData\Local\Recall` and shortcut `Recall.lnk`.
 - **Database & Data Isolation:** Verified live Meetily database `%APPDATA%\com.meetily.ai\meeting_minutes.sqlite` remained 100% untouched (`36D8EC023AF44B8B286760E656C49BC14E930269E45B9715C4B54861984EBBC4`). App data directory scoped to `%APPDATA%\ai.recall.desktop`.
 - **Installed App Verification:** Launched newly installed application (`C:\Users\Nipun\AppData\Local\Recall Desktop\recall.exe`). Verified via Chrome DevTools Protocol on port 9222: Home page displays Recall, Daily page loads August 5, 2026 with authentic synthesized brief (12 meetings, 1h 52m, Copy/Export/Regenerate), date switching to August 4, 2026 shows 4 meetings with clean empty brief state, switching back to August 5 rehydrates the brief immediately.
+
+### Product Polish, Recordings Policy, Unified Model Library & Settings Hardening (2026-12-02)
+- **Safe Recordings Directory Policy (`brand_paths.rs`, `path_guard.rs`, `recording_preferences.rs`):**
+  - Updated `default_recordings_folder_under` so fresh Recall Desktop installs default to `%USERPROFILE%\Music\Recall Recordings` (preserving existing `recall-recordings` if present) and never default new recordings into legacy `meetily-recordings` even when it exists on disk.
+  - Kept `meetily-recordings` and `recall-recordings` in `path_guard::recording_roots()` so historical recordings remain readable/playable without touching or relocating files.
+  - Implemented native `select_recording_folder` dialog command (`tauri_plugin_dialog`) wired to **Change Folder...** in `RecordingSettings.tsx`, alongside **Open Folder**, and eliminated duplicate conflicting save toasts.
+- **Canonical Model Library & Deduplicated Settings (`ModelLibrary.tsx`, `TranscriptSettings.tsx`, `SummaryModelSettings.tsx`, `ModelSettingsModal.tsx`, `settings/page.tsx`, `parakeet.ts`):**
+  - Added canonical **Models** tab separating **Transcription Models (Speech-to-Text)** (Parakeet & Whisper) and **Summary Models (Meeting Intelligence)** (Built-in offline LLMs) with truthful on-demand download explanation and `model-config-updated` synchronization.
+  - Deduplicated inline model catalogs in `TranscriptSettings` and `ModelSettingsModal` when `onNavigateToModels` is supplied (Settings page shows compact active-model status + installed-model selector + **Manage Models** button jumping directly to the matching Model Library category, while dialog/modal callers retain inline managers).
+  - Standardized Parakeet display labels (`Parakeet v3 (Lightning)`, `Parakeet v2 (Compact)`, `Parakeet v3 (Precise)`).
+  - Hardened download state machines in `BuiltInModelManager.tsx`, `ParakeetModelManager.tsx`, and `WhisperModelManager.tsx` with synchronous `inFlightDownloadsRef` duplicate-download guards, backend active-download hydration on mount, and cleared `localStorage` leaks on completion/error.
+- **Settings Layout & Visual QA:**
+  - Standardized cards (`bg-surface`, semantic tokens, `text-section-title`), theme segmented controls, focus-visible rings, and reduced-motion opt-outs across General, Recordings, Transcription, Summary, Models, and Beta.
+  - Tightened the 7-tab Settings bar (`px-3.5 py-3.5`) after live WebView2 screenshot review caught horizontal overflow at 1100px; re-verified zero horizontal scrollbar and zero console errors across Light and Dark themes on an isolated `RECALL_DATA_DIR` profile.
+- **Final Validation & Installer Artifact:**
+  - `npx tsc --noEmit`: 0 errors.
+  - `node --test tests/lib/*.test.mjs`: **716 passed, 0 failed** (141 suites), including new `model-management-and-installer.test.mjs` (10/10), branding regression (5/5), and design polish (21/21).
+  - `node tests/contract/audit.mjs`: **82 passed, 0 violations**.
+  - `pnpm run build`: **13/13 static pages** prerendered.
+  - `cargo test --workspace --offline`: **493 passed, 0 failed, 2 ignored, 1 doc test passed** (+4 new `brand_paths` recording-folder tests).
+  - `cargo fmt --all -- --check`: PASS.
+  - `cargo clippy --workspace --all-targets --offline`: PASS (0 errors).
+  - Windows NSIS installer: `C:\Kaam_Dhanda\Projects\Recall\target\release\bundle\nsis\Recall Desktop_0.4.0_x64-setup.exe` (`42,750,665 bytes`, SHA-256 `2520A26C1790ACC34007F8167A430B787DC510625DBD491BD0737AF3A77B8D30`, `installMode: currentUser`, interactive Welcome/Directory/Install/Finish wizard).
+  - Live Meetily DB integrity: `%APPDATA%\com.meetily.ai\meeting_minutes.sqlite` verified unchanged before and after (SHA-256 `D176D1C036ECCF7ABEFF51C431AABF8BD8D352FA01D82461FCF16E1392C22B97`).

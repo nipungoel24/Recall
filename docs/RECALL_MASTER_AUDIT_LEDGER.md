@@ -170,18 +170,21 @@ previously overclaimed WAL and an incorrect migration count of 15).
 | T-6 | **S3** | **FIXED** | `tsconfig.json` excludes `tests`, ensuring `npx tsc --noEmit` validates application code with 0 errors. |
 | T-7 | **S2** | **FIXED** | Production CSP in `tauri.conf.json` tightened: removed obsolete ports (5167, 8178, 11434), external registry (api.ollama.ai), and disabled asset protocol (asset.localhost). Automated regression tests added in `security-csp.test.mjs`. |
 | R-1 | **S1** | **FIXED** | Daily Brief runtime failure on `/daily?date=...`: orphaned `PENDING`/`PROCESSING` states in `daily_summaries` after crash/restart permanently locked generation with "already being generated", while frontend `useDailyBrief.ts` masked Tauri string IPC rejections (`typeof error === 'string'`) to generic "Daily brief generation failed.". Reconciled stale records on startup and during status check, tied concurrency check to in-memory active tasks (`SummaryService::is_active` / `DailyBriefService::is_active`), and preserved error message strings in frontend. |
+| P-1 | **S2** | **FIXED** | Recordings path policy, duplicated model catalogs across Settings, download duplicate-click race, and Settings tab bar overflow at 1100px. Updated `brand_paths.rs` to default fresh installs to `Recall Recordings` without defaulting into `meetily-recordings` while retaining read access in `path_guard.rs`; added native folder picker (`select_recording_folder`); added canonical `ModelLibrary` tab and deduplicated inline catalogs in `TranscriptSettings` / `ModelSettingsModal`; hardened `BuiltInModelManager`, `ParakeetModelManager`, and `WhisperModelManager` with synchronous `inFlightDownloadsRef` guards; unified Parakeet display labels (`Parakeet v3 (Lightning)`); tightened Settings tab padding; packaged interactive `currentUser` NSIS installer (`42,750,665 bytes`) and verified live via isolated WebView2 CDP in Light and Dark themes. |
 
 ## 2. Validation matrix
 
-| Suite | Command | Baseline `7c4adf9` | Post-Hardening / RC Baseline |
+| Suite | Command | Baseline `7c4adf9` | Current Verified Baseline |
 |---|---|---|---|
-| Rust unit & integration | `cargo test --workspace` | 383 pass / 0 fail / 2 ignored | **486 pass / 0 fail / 2 ignored / 1 doc pass** (+103) |
+| Rust unit & integration | `cargo test --workspace --offline` | 383 pass / 0 fail / 2 ignored | **493 pass / 0 fail / 2 ignored / 1 doc pass** (+110) |
 | Rust fmt | `cargo fmt --all -- --check` | FAIL | **PASS** |
-| Rust lint | `cargo clippy --workspace --all-targets` | pass | **PASS** (0 errors) |
-| Frontend unit & behavioral | `node --test tests/lib/*.test.mjs` | 645 / 643 / 2 known | **703 pass / 0 fail / 0 known failures** (138 suites) |
+| Rust lint | `cargo clippy --workspace --all-targets --offline` | pass | **PASS** (0 errors) |
+| Frontend unit & behavioral | `node --test tests/lib/*.test.mjs` | 645 / 643 / 2 known | **716 pass / 0 fail / 0 known failures** (141 suites) |
 | Contract audit | `node tests/contract/audit.mjs` | 80 pass / 0 violations | **82 pass / 0 violations** |
-| TypeScript compilation | `tsc --noEmit` (`src/`) | clean | **clean** (0 errors) |
-| Next.js production build | `npm run build` | pass | **PASS (13/13 static pages prerendered)** |
-| Physical desktop QA | `docs/PHYSICAL_DESKTOP_QA_CHECKLIST.md` | none | **Documented 10-point checklist (NOT RUN)** |
+| TypeScript compilation | `npx tsc --noEmit` (`src/`) | clean | **clean** (0 errors) |
+| Next.js production build | `pnpm run build` | pass | **PASS (13/13 static pages prerendered)** |
+| Windows NSIS packaging | `npx tauri build --bundles nsis` | none | **PASS (`Recall Desktop_0.4.0_x64-setup.exe`, 42.75 MB, currentUser interactive wizard)** |
+| Isolated desktop visual QA | WebView2 CDP (`RECALL_DATA_DIR`) | none | **PASS (Light & Dark Settings tabs, Recordings default, Model Library, 0 console errors)** |
+| Interactive NSIS wizard click-through | Manual double-click on setup `.exe` | none | **Ready for user interactive walkthrough (silent `/S` intentionally avoided)** |
 
 Known baseline failures: **0** (All previous known failures resolved).

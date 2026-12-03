@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { Switch } from "./ui/switch"
+import { Button } from "./ui/button"
 import { FolderOpen } from "lucide-react"
 import { invoke } from "@tauri-apps/api/core"
 import { useConfig, NotificationSettings } from "@/contexts/ConfigContext"
@@ -107,16 +108,21 @@ export function PreferenceSettings() {
     <div className="space-y-6">
       {/* Appearance Section */}
       <div className="bg-surface rounded-lg border border-border p-6 shadow-sm">
-        <h3 className="text-section-title text-foreground mb-4">Appearance</h3>
-        <div className="flex items-center gap-2">
+        <h3 className="text-section-title text-foreground mb-1">Appearance</h3>
+        <p className="text-sm text-muted-foreground mb-4">
+          Choose how Recall looks on your desktop.
+        </p>
+        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-muted border border-border">
           {themeOptions.map((opt) => (
             <button
               key={opt.value}
+              type="button"
+              aria-pressed={theme === opt.value}
               onClick={() => setTheme(opt.value)}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+              className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 theme === opt.value
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
               title={opt.description}
             >
@@ -128,10 +134,10 @@ export function PreferenceSettings() {
 
       {/* Notifications Section */}
       <div className="bg-surface rounded-lg border border-border p-6 shadow-sm">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           <div>
-            <h3 id="prefs-notifications-heading" className="text-section-title text-foreground mb-2">Notifications</h3>
-            <p className="text-small text-muted-foreground">Enable or disable notifications of start and end of meeting</p>
+            <h3 id="prefs-notifications-heading" className="text-section-title text-foreground mb-1">Notifications</h3>
+            <p className="text-sm text-muted-foreground">Enable or disable notifications when a recording starts or stops.</p>
           </div>
           <Switch
             id="prefs-notifications"
@@ -144,30 +150,34 @@ export function PreferenceSettings() {
 
       {/* Data Storage Locations Section */}
       <div className="bg-surface rounded-lg border border-border p-6 shadow-sm">
-        <h3 className="text-section-title text-foreground mb-4">Data Storage Locations</h3>
-        <p className="text-small text-muted-foreground mb-6">
-          View and access where Recall stores your data
+        <h3 className="text-section-title text-foreground mb-1">Data Storage Locations</h3>
+        <p className="text-sm text-muted-foreground mb-4">
+          View and access where Recall stores your local meeting data.
         </p>
 
         <div className="space-y-4">
-          <div className="p-4 border rounded-lg bg-muted/30">
-            <div className="font-medium mb-2 text-foreground">Meeting Recordings</div>
-            <div className="text-small text-muted-foreground mb-3 break-all font-mono text-xs">
+          <div className="p-4 border border-border rounded-lg bg-card space-y-3">
+            <div className="text-sm font-medium text-foreground">Meeting Recordings</div>
+            <div className="text-xs font-mono bg-muted/50 px-3 py-2.5 rounded-md border border-border text-foreground break-all select-all">
               {storageLocations?.recordings || 'Loading...'}
             </div>
-            <button
-              onClick={() => handleOpenFolder('recordings')}
-              className="flex items-center gap-2 px-3 py-2 text-sm border border-border rounded-md hover:bg-muted transition-colors"
-            >
-              <FolderOpen className="w-4 h-4" />
-              Open Folder
-            </button>
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleOpenFolder('recordings')}
+              >
+                <FolderOpen className="w-4 h-4 mr-2" aria-hidden="true" />
+                Open Folder
+              </Button>
+            </div>
           </div>
         </div>
 
-        <div className="mt-4 p-3 bg-primary/5 rounded-md border border-primary/10">
-          <p className="text-xs text-primary/80">
-            <strong>Note:</strong> Database and models are stored together in your application data directory for unified management.
+        <div className="mt-4 p-3 bg-primary/5 rounded-md border border-primary/20">
+          <p className="text-xs text-muted-foreground">
+            <strong className="text-foreground">Note:</strong> Your meeting database and downloaded local AI models are stored in Recall&apos;s isolated application data directory.
           </p>
         </div>
       </div>

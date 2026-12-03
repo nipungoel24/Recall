@@ -30,6 +30,7 @@ export function ParakeetModelManager({
   const [error, setError] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(false);
   const [downloadingModels, setDownloadingModels] = useState<Set<string>>(new Set());
+  const inFlightDownloadsRef = useRef<Set<string>>(new Set());
 
   // Refs for stable callbacks
   const onModelSelectRef = useRef(onModelSelect);
@@ -55,6 +56,18 @@ export function ParakeetModelManager({
         const modelList = await ParakeetAPI.getAvailableModels();
         setModels(modelList);
 
+        // Sync active downloading states from backend truth
+        const activeFromBackend = new Set<string>();
+        for (const model of modelList) {
+          if (typeof model.status === 'object' && 'Downloading' in model.status) {
+            activeFromBackend.add(model.name);
+            inFlightDownloadsRef.current.add(model.name);
+          }
+        }
+        if (activeFromBackend.size > 0) {
+          setDownloadingModels(activeFromBackend);
+        }
+
         setInitialized(true);
       } catch (err) {
         console.error('Failed to initialize Parakeet:', err);
@@ -69,7 +82,7 @@ export function ParakeetModelManager({
     };
 
     initializeModels();
-  }, [initialized, selectedModel, onModelSelect]);
+  }, [initialized]);
 
   // Set up event listeners for download progress
   useEffect(() => {
@@ -124,6 +137,7 @@ export function ParakeetModelManager({
             )
           );
 
+          inFlightDownloadsRef.current.delete(modelName);
           setDownloadingModels(prev => {
             const newSet = new Set(prev);
             newSet.delete(modelName);
@@ -164,6 +178,7 @@ export function ParakeetModelManager({
             )
           );
 
+          inFlightDownloadsRef.current.delete(modelName);
           setDownloadingModels(prev => {
             const newSet = new Set(prev);
             newSet.delete(modelName);
@@ -214,6 +229,7 @@ export function ParakeetModelManager({
     try {
       await ParakeetAPI.cancelDownload(modelName);
 
+      inFlightDownloadsRef.current.delete(modelName);
       setDownloadingModels(prev => {
         const newSet = new Set(prev);
         newSet.delete(modelName);
@@ -244,12 +260,13 @@ export function ParakeetModelManager({
   };
 
   const downloadModel = async (modelName: string) => {
-    if (downloadingModels.has(modelName)) return;
+    if (inFlightDownloadsRef.current.has(modelName) || downloadingModels.has(modelName)) return;
 
     const displayInfo = getModelDisplayInfo(modelName);
     const displayName = displayInfo?.friendlyName || modelName;
 
     try {
+      inFlightDownloadsRef.current.add(modelName);
       setDownloadingModels(prev => new Set([...prev, modelName]));
 
       setModels(prevModels =>
@@ -268,6 +285,7 @@ export function ParakeetModelManager({
       await ParakeetAPI.downloadModel(modelName);
     } catch (err) {
       console.error('Download failed:', err);
+      inFlightDownloadsRef.current.delete(modelName);
       setDownloadingModels(prev => {
         const newSet = new Set(prev);
         newSet.delete(modelName);

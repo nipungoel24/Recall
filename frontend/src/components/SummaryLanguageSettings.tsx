@@ -17,9 +17,9 @@ export function SummaryLanguageSettings() {
 
   return (
     <div className="bg-surface rounded-lg border border-border p-6 shadow-sm relative">
-      <div className="flex items-center gap-2 mb-2">
-        <Globe size={18} className="text-muted-foreground" />
-        <h3 className="text-lg font-semibold text-foreground">Summary Language</h3>
+      <div className="flex items-center gap-2 mb-1">
+        <Globe className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+        <h3 className="text-section-title text-foreground">Summary Language</h3>
       </div>
       <p className="text-sm text-muted-foreground mb-4">
         Pin one language as the default for new meetings. Unpinned languages remain as
