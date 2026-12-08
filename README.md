@@ -10,19 +10,17 @@ Recall captures your meetings, transcribes them on-device, generates structured 
 | --- | --- |
 | Version | `0.4.0` |
 | App Identifier | `ai.recall.desktop` (`Recall Desktop`) |
-| Platforms | Windows (x64), macOS (Apple Silicon), Linux (x64) |
-| Installers | [GitHub Releases](https://github.com/nipungoel24/Recall/releases) (Windows `.exe`/`.msi`, macOS `.dmg`, Linux `.AppImage`/`.deb`, plus `SHA256SUMS.txt`) |
+| Platforms | Windows (x64 prebuilt installer), macOS & Linux (build from source) |
+| Installers | [GitHub Releases](https://github.com/nipungoel24/Recall/releases) (Windows `.exe`/`.msi` + `SHA256SUMS.txt`) |
 | Telemetry | **Zero analytics / telemetry** |
 | Auto-Updater | **Intentionally disabled** (no third-party update feeds) |
 
 ## Download & Install
 
-1. Open [GitHub Releases](https://github.com/nipungoel24/Recall/releases) and download the installer for your OS:
-   - **Windows (x64):** `Recall Desktop_0.4.0_x64-setup.exe` (recommended NSIS installer) or `.msi`
-   - **macOS (Apple Silicon):** `.dmg` disk image
-   - **Linux (x64):** `.AppImage` or `.deb`
+1. **Windows (x64):** Open [GitHub Releases](https://github.com/nipungoel24/Recall/releases) and download `Recall Desktop_0.4.0_x64-setup.exe` (recommended NSIS installer) or the `.msi` package.
 2. *(Optional)* Verify the download integrity against `SHA256SUMS.txt` attached to the release.
-3. Run the installer and follow the [First-Run Walkthrough](#first-run-walkthrough-models--audio--recording--intelligence) to download your preferred local transcription/summary models.
+3. **macOS & Linux:** Build directly from source using `./build-gpu.sh` below (prebuilt macOS/Linux release installers are gated until Recall-owned FFmpeg SHA-256 mirrors are pinned).
+4. Run the installer and follow the [First-Run Walkthrough](#first-run-walkthrough-models--audio--recording--intelligence) to download your preferred local transcription/summary models.
 
 > **Unsigned build note:** Community releases without commercial OS signing certificates may trigger a Windows SmartScreen or macOS Gatekeeper prompt on first launch. Only download installers from `https://github.com/nipungoel24/Recall/releases` or build directly from source below.
 

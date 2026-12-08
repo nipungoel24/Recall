@@ -1,2 +1,5 @@
 minimumReleaseAgeExclude:
   - lucide@1.43.0
+allowBuilds:
+  bun: false
+  unrs-resolver: false

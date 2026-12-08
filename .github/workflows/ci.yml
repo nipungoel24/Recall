@@ -76,6 +76,13 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all --check
 
+      - name: Stage sidecar and static output placeholders for cargo test
+        run: |
+          mkdir -p frontend/out frontend/src-tauri/binaries
+          touch frontend/out/index.html
+          touch frontend/src-tauri/binaries/llama-helper-x86_64-unknown-linux-gnu
+          chmod +x frontend/src-tauri/binaries/llama-helper-x86_64-unknown-linux-gnu
+
       - name: Run Rust unit tests
         working-directory: frontend/src-tauri
         run: cargo test --lib

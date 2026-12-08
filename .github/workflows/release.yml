@@ -65,12 +65,11 @@ jobs:
               'A private, local-first meeting operating system with on-device transcription (Parakeet v3 & Whisper), local AI summaries (`llama-helper` / Ollama) or optional cloud providers, structured Meeting Workspace provenance, Context Memory, Calendar, Daily Brief, and zero telemetry.',
               '',
               '### Downloads',
-              '- **Windows (x64):** `Recall Desktop_*_x64-setup.exe` (recommended NSIS installer) or `.msi`',
-              '- **macOS (Apple Silicon):** `.dmg` disk image',
-              '- **Linux (x64):** `.AppImage` or `.deb`',
+              '- **Windows (x64):** `Recall Desktop_*_x64-setup.exe` (recommended NSIS installer) or `.msi` (cryptographically verified FFmpeg build)',
+              '- **macOS & Linux:** Build from source via `./build-gpu.sh` (prebuilt release binaries will be added once Recall-owned FFmpeg SHA-256 mirrors are pinned)',
               '- **Integrity:** Verify your download against `SHA256SUMS.txt`',
               '',
-              '> **Unsigned preview note:** If code-signing certificates are not configured for this build, Windows SmartScreen or macOS Gatekeeper may show an unknown publisher prompt on first launch.'
+              '> **Unsigned build note:** If commercial OS code-signing certificates are not configured for this build, Windows SmartScreen may show an unknown publisher prompt on first launch.'
             ].join('\n');
 
             try {
@@ -96,7 +95,10 @@ jobs:
               return data.id;
             }
 
-  # STEP 2: Build Windows, macOS (Apple Silicon), and Linux installers in parallel
+  # STEP 2: Build verified release installers
+  # Note: Windows x64 has a cryptographically pinned FFmpeg SHA-256 checksum.
+  # macOS and Linux release builds intentionally fail closed in build/ffmpeg.rs
+  # until Recall-owned FFmpeg mirrors are pinned.
   build-all-platforms:
     needs: create-release
     permissions:
@@ -108,12 +110,6 @@ jobs:
           - platform: "windows-latest"
             args: ""
             target: "x86_64-pc-windows-msvc"
-          - platform: "macos-latest"
-            args: "--target aarch64-apple-darwin"
-            target: "aarch64-apple-darwin"
-          - platform: "ubuntu-24.04"
-            args: ""
-            target: "x86_64-unknown-linux-gnu"
 
     uses: ./.github/workflows/build.yml
     with:
