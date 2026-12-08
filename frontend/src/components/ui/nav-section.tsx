@@ -30,7 +30,7 @@ export interface NavSectionProps {
   flush?: boolean;
 }
 
-const SECTION_LABEL = 'px-3 pt-3 pb-1.5 text-label text-muted-foreground';
+const SECTION_LABEL = 'px-3 pt-4 pb-1 text-label text-muted-foreground opacity-75';
 
 function NavSection({ label, children, className, insetClassName, flush }: NavSectionProps) {
   return (

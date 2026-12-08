@@ -18,8 +18,9 @@ const TAB_TRIGGER_CLASS =
   // shrink-0 and whitespace-nowrap are deliberate: a tab label is the affordance,
   // so it must never compress or wrap. The surrounding TabsList is the element
   // that shrinks, and it scrolls rather than hiding a section.
-  'shrink-0 whitespace-nowrap px-3 py-1 text-xs font-medium transition-colors data-[state=active]:bg-background ' +
-  'data-[state=active]:text-foreground data-[state=active]:font-semibold ' +
+  'shrink-0 whitespace-nowrap rounded-full px-3.5 py-1 text-xs font-medium text-muted-foreground ' +
+  'transition-colors duration-150 motion-reduce:transition-none hover:text-foreground ' +
+  'data-[state=active]:bg-surface data-[state=active]:text-foreground data-[state=active]:font-semibold ' +
   'data-[state=active]:shadow-sm focus-visible:outline-none focus-visible:ring-2 ' +
   'focus-visible:ring-ring';
 
@@ -241,29 +242,29 @@ export function MeetingWorkspace({
     >
       <div className="flex flex-col h-full bg-background text-foreground overflow-hidden">
       {/* 1. Desktop Orientation & Navigation Header */}
-      <header className="flex h-12 flex-shrink-0 items-center justify-between border-b border-border bg-surface px-4 gap-4">
+      <header className="flex h-14 flex-shrink-0 items-center justify-between border-b border-border/70 bg-surface px-5 gap-4">
         <h1 className="sr-only">{meeting.title}</h1>
         {/* Left: Home navigation and meeting identity */}
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <button
             type="button"
             onClick={() => router.push(routes.home())}
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Back to Home"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Home</span>
           </button>
-          <span className="h-4 w-px bg-border" aria-hidden="true" />
+          <span className="h-4 w-px bg-border/80" aria-hidden="true" />
           <span
-            className="truncate text-sm font-semibold text-foreground max-w-[200px] sm:max-w-[320px] lg:max-w-[480px]"
+            className="truncate text-[15px] font-semibold tracking-[-0.015em] text-foreground max-w-[200px] sm:max-w-[320px] lg:max-w-[460px]"
             title={meeting.title}
           >
             {meeting.title}
           </span>
           {happenedLabel && (
             <>
-              <span className="hidden md:inline h-4 w-px bg-border" aria-hidden="true" />
+              <span className="hidden md:inline h-3.5 w-px bg-border/70" aria-hidden="true" />
               <span className="hidden md:inline flex-shrink-0 text-xs text-muted-foreground tabular-nums">
                 {happenedLabel}
               </span>
@@ -271,14 +272,10 @@ export function MeetingWorkspace({
           )}
         </div>
 
-        {/* Right: Six Workspace Tabs Navigation */}
-        {/* The tab strip may shrink and scroll rather than push past the window.
-            A flex-shrink-0 strip made the last tab (Context) permanently unreachable
-            behind the shell clip at narrow desktop widths. Nothing is hidden: it
-            scrolls to its own content, and tab labels never compress. */}
+        {/* Right: Six Workspace Tabs Navigation — refined macOS/Granola segmented pill */}
         <TabsList
           aria-label="Meeting workspace sections"
-          className="custom-scrollbar h-9 max-w-full shrink-0 overflow-x-auto overflow-y-hidden bg-muted p-1 rounded-md"
+          className="custom-scrollbar h-9 max-w-full shrink-0 overflow-x-auto overflow-y-hidden rounded-full border border-border/60 bg-muted/70 p-1"
         >
           <TabsTrigger value="overview" className={TAB_TRIGGER_CLASS}>
             <LayoutDashboard className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />

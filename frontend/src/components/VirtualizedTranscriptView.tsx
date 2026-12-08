@@ -141,22 +141,17 @@ const TranscriptSegment = memo(function TranscriptSegment({
             role="region"
             aria-label={speakerLabel ? `${speakerLabel} at ${formatRecordingTime(timestamp)}` : `Transcript segment at ${formatRecordingTime(timestamp)}`}
             aria-current={isHighlighted ? 'true' : undefined}
-            className={`mb-2 rounded-lg border transition-colors duration-200 p-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`mx-auto mb-1.5 max-w-3xl rounded-xl border p-2.5 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 isHighlighted
                     ? 'bg-accent/40 ring-2 ring-primary border-primary/40 shadow-sm'
-                    : 'border-transparent hover:bg-muted/30'
+                    : 'border-transparent hover:bg-muted/40'
             }`}
         >
-            <div className="flex flex-col gap-1">
-                <div className="flex items-center gap-2">
-                    {speakerLabel && (
-                        <span className="text-xs font-semibold uppercase tracking-wider text-primary truncate max-w-[180px]">
-                            {speakerLabel}
-                        </span>
-                    )}
+            <div className="grid grid-cols-[64px_1fr] items-baseline gap-5">
+                <div className="text-right">
                     <Tooltip>
                         <TooltipTrigger asChild>
-                            <span className="text-xs font-mono text-muted-foreground tabular-nums cursor-default">
+                            <span className="text-xs font-mono text-muted-foreground/80 tabular-nums cursor-default">
                                 {formatRecordingTime(timestamp)}
                             </span>
                         </TooltipTrigger>
@@ -167,13 +162,18 @@ const TranscriptSegment = memo(function TranscriptSegment({
                         </TooltipContent>
                     </Tooltip>
                 </div>
-                <div className="w-full">
+                <div className="min-w-0">
+                    {speakerLabel && (
+                        <div className="mb-0.5 text-xs font-semibold tracking-wide text-primary/90 truncate max-w-[220px]">
+                            {speakerLabel}
+                        </div>
+                    )}
                     {isStreaming ? (
-                        <div className="bg-muted/50 border border-border rounded-md px-3 py-2">
-                            <p className="text-sm leading-relaxed text-foreground break-words select-text">{displayText}</p>
+                        <div className="bg-muted/50 border border-border/70 rounded-lg px-3.5 py-2.5">
+                            <p className="text-[15px] leading-[1.65] text-foreground break-words select-text">{displayText}</p>
                         </div>
                     ) : (
-                        <p className="text-sm leading-relaxed text-foreground break-words select-text">{displayText}</p>
+                        <p className="text-[15px] leading-[1.65] text-foreground/95 break-words select-text">{displayText}</p>
                     )}
                 </div>
             </div>

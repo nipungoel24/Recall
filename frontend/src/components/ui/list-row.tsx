@@ -27,18 +27,18 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
  */
 
 const ROW_BASE =
-  'group/row relative flex w-full items-center rounded-md text-sm ' +
+  'group/row relative flex w-full items-center rounded-lg text-[13.5px] ' +
   'transition-colors duration-100 motion-reduce:transition-none ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ' +
   'focus-visible:ring-offset-2 ring-offset-background ' +
   'disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50';
 
-const ROW_IDLE = 'text-foreground hover:bg-muted';
+const ROW_IDLE = 'text-foreground/85 hover:bg-muted hover:text-foreground';
 const ROW_ACTIVE = 'bg-muted text-foreground font-medium';
 
 /** 2px marker: makes the current row unmistakable without a layout shift. */
 const ROW_INDICATOR =
-  'pointer-events-none absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-r-sm bg-primary';
+  'pointer-events-none absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-primary';
 
 export interface ListRowProps extends Omit<React.HTMLAttributes<HTMLElement>, 'children'> {
   /**
@@ -94,7 +94,7 @@ const ListRow = React.forwardRef<HTMLElement, ListRowProps>(function ListRow(
   const tone = active ? ROW_ACTIVE : ROW_IDLE;
   const sizing = collapsed
     ? 'h-9 w-9 shrink-0 justify-center'
-    : 'h-9 min-w-0 gap-2.5 px-3';
+    : 'h-8 min-w-0 gap-2.5 px-2.5';
 
   const content = (
     <>
@@ -102,7 +102,14 @@ const ListRow = React.forwardRef<HTMLElement, ListRowProps>(function ListRow(
 
       {Icon ? (
         <Icon
-          className={cn('h-4 w-4 shrink-0', collapsed ? 'text-current' : 'text-muted-foreground')}
+          className={cn(
+            'h-4 w-4 shrink-0 transition-colors duration-100',
+            collapsed
+              ? 'text-current'
+              : active
+                ? 'text-primary'
+                : 'text-muted-foreground group-hover/row:text-foreground',
+          )}
           aria-hidden="true"
         />
       ) : null}

@@ -158,12 +158,15 @@ const Sidebar: React.FC = () => {
       <nav
         aria-label="Primary"
         data-slot="sidebar"
-        className="flex h-full flex-col border-r border-border bg-surface"
+        className="flex h-full flex-col border-r border-border/70 bg-surface"
       >
         {/* ── Header: identity, search, collapse ───────────────────────── */}
         <header
           data-slot="sidebar-header"
-          className="flex flex-shrink-0 flex-col gap-2 border-b border-border p-2"
+          className={cn(
+            'flex flex-shrink-0 flex-col gap-2.5',
+            isCollapsed ? 'items-center px-2 pt-3 pb-2' : 'px-3 pt-3 pb-2',
+          )}
         >
           {/* Row 1: identity and the collapse control. Row 2: search. Keeping
               search on its own row gives the field the panel's full width —
@@ -179,14 +182,14 @@ const Sidebar: React.FC = () => {
             >
               <ListRow
                 as="button"
-                collapsed={isCollapsed}
+                collapsed
                 icon={isCollapsed ? PanelLeftOpen : PanelLeftClose}
                 label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
                 tooltip={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
                 onClick={toggleCollapse}
                 aria-expanded={!isCollapsed}
                 aria-controls="recall-sidebar-navigation"
-                className={cn(isCollapsed ? '' : 'h-9 w-9 shrink-0 justify-center')}
+                className="text-muted-foreground hover:text-foreground"
               />
             </div>
           </div>
@@ -203,7 +206,7 @@ const Sidebar: React.FC = () => {
           ) : (
             <div className="relative">
               <Search
-                className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
               />
               <Input
@@ -216,20 +219,27 @@ const Sidebar: React.FC = () => {
                     clearSearch();
                   }
                 }}
-                placeholder="Search meetings"
+                placeholder="Search meetings…"
                 aria-label="Search meetings"
-                className="h-9 pl-8 pr-8"
+                className="h-8 rounded-lg border-transparent bg-muted/60 pl-8 pr-12 text-[13px] shadow-none transition-colors hover:bg-muted focus-visible:border-border focus-visible:bg-surface"
               />
               {searchQuery ? (
                 <button
                   type="button"
                   onClick={clearSearch}
                   aria-label="Clear search"
-                  className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <X className="h-4 w-4" aria-hidden="true" />
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
-              ) : null}
+              ) : (
+                <kbd
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border/70 bg-surface/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground/80"
+                >
+                  Ctrl K
+                </kbd>
+              )}
             </div>
           )}
         </header>
@@ -238,7 +248,10 @@ const Sidebar: React.FC = () => {
         <div
           id="recall-sidebar-navigation"
           data-slot="sidebar-nav"
-          className="custom-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-1 pb-2"
+          className={cn(
+            'custom-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden pb-3',
+            isCollapsed ? 'items-center px-2 pt-1' : 'px-2.5 pt-1',
+          )}
         >
           {NAV_GROUPS.map((group, index) =>
             isCollapsed ? (
@@ -298,21 +311,27 @@ const Sidebar: React.FC = () => {
         {/* ── Footer: actions and identity, never scrolled away ─────────── */}
         <footer
           data-slot="sidebar-footer"
-          className="flex flex-shrink-0 flex-col gap-1 border-t border-border p-2"
+          className={cn(
+            'flex flex-shrink-0 flex-col gap-1.5 border-t border-border/60',
+            isCollapsed ? 'items-center px-2 py-3' : 'px-3 py-3',
+          )}
         >
           {isRecording ? (
-            <div
-              role="status"
-              aria-live="polite"
+            <button
+              type="button"
+              onClick={() => router.push(routes.home())}
+              title="Return to active recording"
               className={cn(
-                'flex h-9 items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 text-sm text-destructive',
+                'flex h-9 w-full items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 text-[13px] font-medium text-destructive transition-colors hover:bg-destructive/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 isCollapsed && 'w-9 justify-center px-0',
               )}
             >
-              <Square className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <Square className="h-3.5 w-3.5 shrink-0 fill-current" aria-hidden="true" />
               {isCollapsed ? null : <span className="truncate">Recording in progress</span>}
-              <span className="sr-only">Recording in progress</span>
-            </div>
+              <span role="status" aria-live="polite" className="sr-only">
+                Recording in progress
+              </span>
+            </button>
           ) : isCollapsed ? (
             <ListRow
               as="button"
@@ -322,12 +341,13 @@ const Sidebar: React.FC = () => {
               tooltip="Start Recording"
               onClick={startRecording}
               data-start-recording="true"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
             />
           ) : (
             <Button
               type="button"
               variant="default"
-              className="w-full"
+              className="h-9 w-full rounded-lg font-medium shadow-sm"
               onClick={startRecording}
               data-start-recording="true"
             >
@@ -344,6 +364,7 @@ const Sidebar: React.FC = () => {
               label="Import Audio"
               tooltip="Import Audio"
               onClick={() => openImportDialog()}
+              className={cn(!isCollapsed && 'text-[13px] text-muted-foreground hover:text-foreground')}
             />
           ) : null}
 

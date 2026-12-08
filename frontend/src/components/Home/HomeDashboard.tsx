@@ -161,13 +161,13 @@ export function HomeDashboard() {
     <div className="bg-background">
       <div className="max-w-6xl">
         {/* ── Hero ─────────────────────────────────────────────── */}
-        <section className="border border-border">
+        <section className="overflow-hidden rounded-lg border border-border/70 bg-surface">
           <div className="flex flex-col md:flex-row md:items-center gap-6 p-6">
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
                 {greetingForHour(now.getHours())}
               </p>
-              <h1 className="mt-2 text-xl font-bold text-foreground tracking-tight">
+              <h1 className="mt-1.5 text-2xl font-semibold text-foreground tracking-[-0.025em]">
                 {hasMeetings ? 'What requires your attention?' : 'Start your first meeting'}
               </h1>
             </div>
@@ -175,13 +175,13 @@ export function HomeDashboard() {
               <Button
                 variant="default"
                 size="default"
-                className="px-5"
+                className="rounded-lg px-5"
                 onClick={startRecording}
               >
                 <Mic className="h-4 w-4" />
                 Start Recording
               </Button>
-              <Button variant="outline" size="default" onClick={() => router.push(routes.calendar())}>
+              <Button variant="outline" size="default" className="rounded-lg" onClick={() => router.push(routes.calendar())}>
                 <CalendarDays className="h-4 w-4" />
                 Calendar
               </Button>
@@ -191,7 +191,7 @@ export function HomeDashboard() {
           {/* Microphone preflight — honest device availability, not an OS
               permission claim. "Request Access" goes through the real
               trigger_microphone_permission remediation path. */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-6 py-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/60 bg-background/50 px-6 py-3">
             {micChecking ? (
               <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
                 <RefreshCw className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
@@ -235,9 +235,9 @@ export function HomeDashboard() {
           {/* Left column: today + recent */}
           <div className="space-y-4 lg:col-span-2">
             {/* Today */}
-            <section className="border border-border">
-              <div className="flex items-center justify-between px-5 py-3 border-b border-border">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Today</h2>
+            <section className="overflow-hidden rounded-lg border border-border/70 bg-surface">
+              <div className="flex items-center justify-between px-5 py-3.5 border-b border-border/60">
+                <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Today</h2>
                 <button
                   type="button"
                   onClick={() => router.push(routes.daily())}
@@ -271,8 +271,8 @@ export function HomeDashboard() {
                           onClick={() => openMeeting(meeting.id)}
                           className="group flex w-full items-center gap-3 px-2 py-2.5 text-left rounded-md hover:bg-muted transition-colors"
                         >
-                          <span className="flex w-16 flex-shrink-0 items-center gap-1.5 text-sm font-medium text-muted-foreground tabular-nums">
-                            <Clock className="h-3.5 w-3.5" />
+                          <span className="flex w-24 flex-shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium text-muted-foreground tabular-nums">
+                            <Clock className="h-3.5 w-3.5 shrink-0" />
                             {formatMeetingTime(meeting.created_at)}
                           </span>
                           <span className="flex-1 min-w-0 truncate text-sm font-medium text-foreground group-hover:text-primary">
@@ -281,7 +281,9 @@ export function HomeDashboard() {
                           {typeof meeting.duration_seconds === 'number' &&
                             meeting.duration_seconds > 0 && (
                               <Badge variant="outline" className="flex-shrink-0">
-                                {Math.round(meeting.duration_seconds / 60)} min
+                                {meeting.duration_seconds < 60
+                                  ? `${Math.round(meeting.duration_seconds)}s`
+                                  : `${Math.round(meeting.duration_seconds / 60)} min`}
                               </Badge>
                             )}
                           <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground/50 group-hover:text-primary" />
@@ -298,9 +300,9 @@ export function HomeDashboard() {
             </section>
 
             {/* Recent */}
-            <section className="border border-border">
-              <div className="flex items-center justify-between px-5 py-3 border-b border-border">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Recent</h2>
+            <section className="overflow-hidden rounded-lg border border-border/70 bg-surface">
+              <div className="flex items-center justify-between px-5 py-3.5 border-b border-border/60">
+                <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Recent</h2>
                 {recentMeetings.length > 0 && (
                   <button
                     type="button"
@@ -356,10 +358,10 @@ export function HomeDashboard() {
           {/* Right column: brief + contexts */}
           <div className="space-y-4">
             {/* Daily Brief */}
-            <section className="border border-border">
-              <div className="flex items-center gap-2 px-5 py-3 border-b border-border">
+            <section className="overflow-hidden rounded-lg border border-border/70 bg-surface">
+              <div className="flex items-center gap-2 px-5 py-3.5 border-b border-border/60">
                 <Sparkles className="h-3.5 w-3.5 text-primary" />
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Daily Brief</h2>
+                <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Daily Brief</h2>
               </div>
 
               <div className="p-5">
@@ -401,7 +403,13 @@ export function HomeDashboard() {
                 ) : briefReady ? (
                   <div>
                     <p className="line-clamp-3 text-sm text-muted-foreground whitespace-pre-wrap">
-                      {brief?.markdown}
+                      {(brief?.markdown ?? '')
+                        .replace(/^#{1,6}\s+/gm, '')
+                        .replace(/\*\*(.+?)\*\*/g, '$1')
+                        .replace(/`([^`]+)`/g, '$1')
+                        .replace(/^\s*[-*]\s+/gm, '• ')
+                        .replace(/\n{2,}/g, '\n')
+                        .trim()}
                     </p>
                     <Button
                       variant="outline"
@@ -463,11 +471,11 @@ export function HomeDashboard() {
             </section>
 
             {/* Contexts */}
-            <section className="border border-border">
-              <div className="flex items-center justify-between px-5 py-3 border-b border-border">
+            <section className="overflow-hidden rounded-lg border border-border/70 bg-surface">
+              <div className="flex items-center justify-between px-5 py-3.5 border-b border-border/60">
                 <div className="flex items-center gap-2">
                   <Layers className="h-3.5 w-3.5 text-primary" />
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Contexts</h2>
+                  <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Contexts</h2>
                 </div>
                 {contextsState.contexts.length > 0 && (
                   <button
