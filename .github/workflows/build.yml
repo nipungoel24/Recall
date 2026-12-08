@@ -137,14 +137,14 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libasound2-dev libopenblas-dev libx11-dev libxtst-dev libxrandr-dev
 
       - name: Install Vulkan SDK (Windows)
-        if: contains(inputs.platform, 'windows')
+        if: contains(inputs.platform, 'windows') && contains(inputs.build-args, 'vulkan')
         uses: humbletim/install-vulkan-sdk@v1.2
         with:
           version: 1.4.309.0
           cache: true
 
       - name: Verify and Configure Vulkan SDK (Windows)
-        if: contains(inputs.platform, 'windows')
+        if: contains(inputs.platform, 'windows') && contains(inputs.build-args, 'vulkan')
         shell: pwsh
         run: |
           Write-Host "=== Vulkan SDK Configuration ==="
@@ -191,7 +191,7 @@ jobs:
           Write-Host "=== Vulkan SDK Configuration Complete ==="
 
       - name: Copy Vulkan runtime for bundling (Windows)
-        if: contains(inputs.platform, 'windows')
+        if: contains(inputs.platform, 'windows') && contains(inputs.build-args, 'vulkan')
         shell: pwsh
         run: |
           # Create runtime directory
@@ -491,10 +491,11 @@ jobs:
         run: |
           FEATURES=""
 
-          # Windows: Use Vulkan for GPU acceleration
+          # Windows: Use universal portable CPU build by default so installers work on
+          # every Windows 10/11 machine without requiring Vulkan GPU drivers.
+          # Pass `--features vulkan` or `--features cuda` via build-args for GPU builds.
           if [[ "${{ inputs.platform }}" == *"windows"* ]]; then
-            FEATURES="--features vulkan"
-            echo "Windows build with Vulkan GPU acceleration"
+            echo "Windows build using universal portable CPU profile"
           fi
 
           # Linux: Use OpenBLAS for optimized CPU performance
