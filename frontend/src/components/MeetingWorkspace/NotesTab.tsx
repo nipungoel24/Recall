@@ -8,6 +8,10 @@ import { BlockNoteSummaryView, BlockNoteSummaryViewRef } from '@/components/AISu
 import { Button } from '@/components/ui/button';
 import type { BlockNoteBlock } from '@/types';
 
+const EMPTY_NOTE_BLOCKS: BlockNoteBlock[] = [
+  { id: 'initial-note-block', type: 'paragraph', content: [] } as unknown as BlockNoteBlock,
+];
+
 export interface NotesTabProps {
   meeting: {
     id: string;
@@ -23,6 +27,7 @@ export function NotesTab({ meeting }: NotesTabProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
+  const [isComposing, setIsComposing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const editorRef = useRef<BlockNoteSummaryViewRef>(null);
   // Holds the editor's authoritative output the moment it is produced. React
@@ -66,6 +71,7 @@ export function NotesTab({ meeting }: NotesTabProps) {
       setNotesJson(rawJson);
       setParsedBlocks(blocks);
       setIsDirty(false);
+      setIsComposing(false);
     } catch (err) {
       console.error('Failed to load notes:', err);
       setError('Failed to load notes');
@@ -122,6 +128,7 @@ export function NotesTab({ meeting }: NotesTabProps) {
   }, [loadNotes]);
 
   const hasNotes = Boolean(notesMarkdown || notesJson || parsedBlocks?.length);
+  const showEditor = hasNotes || isComposing;
 
   const toolbar = (
     <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-surface shrink-0 gap-3">
@@ -137,7 +144,7 @@ export function NotesTab({ meeting }: NotesTabProps) {
         <Button
           type="button"
           onClick={saveNotes}
-          disabled={isSaving || isLoading || !hasNotes}
+          disabled={isSaving || isLoading || (!hasNotes && !isDirty && !isComposing)}
           size="sm"
         >
           {isSaving ? (
@@ -197,11 +204,14 @@ export function NotesTab({ meeting }: NotesTabProps) {
       {/* Editor Area — editorial measure matches the Summary tab so long-form
           writing stays readable at wide desktop widths. */}
       <div className="flex-1 overflow-y-auto">
-        {hasNotes ? (
+        {showEditor ? (
           <div className="w-full max-w-4xl mx-auto px-6 py-6">
             <BlockNoteSummaryView
               ref={editorRef}
-              summaryData={{ markdown: notesMarkdown, summary_json: parsedBlocks }}
+              summaryData={{
+                markdown: notesMarkdown,
+                summary_json: parsedBlocks ?? (isComposing && !notesMarkdown ? EMPTY_NOTE_BLOCKS : undefined),
+              }}
               onSave={(data) => {
                 // Record synchronously for the in-flight save, then mirror into state.
                 latestEditorOutputRef.current = {
@@ -229,6 +239,14 @@ export function NotesTab({ meeting }: NotesTabProps) {
               Start writing to capture your own notes for this meeting. Everything stays on
               this device.
             </p>
+            <Button
+              type="button"
+              className="mt-5"
+              onClick={() => setIsComposing(true)}
+            >
+              <NotebookPen className="h-4 w-4" aria-hidden="true" />
+              Start Writing
+            </Button>
           </div>
         )}
       </div>

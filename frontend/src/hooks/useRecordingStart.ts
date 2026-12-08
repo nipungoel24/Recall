@@ -7,6 +7,7 @@ import { usePermissionCheck } from '@/hooks/usePermissionCheck';
 import { recordingService } from '@/services/recordingService';
 import { showRecordingNotification } from '@/lib/recordingNotification';
 import { toast } from 'sonner';
+import { MODEL_DISPLAY_CONFIG as PARAKEET_DISPLAY_CONFIG } from '@/lib/parakeet';
 import { ParakeetAPI } from '@/lib/parakeet';
 import { WhisperAPI } from '@/lib/whisper';
 import {
@@ -102,8 +103,11 @@ export function useRecordingStart(
 
   const notifyModelIssue = useCallback(
     (report: ReadinessReport) => {
-      const modelClause = report.model
-        ? `Configured transcription model "${report.model}"`
+      const displayModel = report.model
+        ? PARAKEET_DISPLAY_CONFIG[report.model]?.friendlyName ?? report.model
+        : null;
+      const modelClause = displayModel
+        ? `Configured transcription model "${displayModel}"`
         : 'The configured transcription model';
 
       if (report.state === 'downloading') {

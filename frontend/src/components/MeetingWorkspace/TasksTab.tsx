@@ -109,7 +109,7 @@ export function TasksTab({
   }
 
   // 3. No Intelligence Generated Yet
-  if (intelligence === null) {
+  if (intelligence === null && tasks.length === 0) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-background">
         <div className="max-w-md space-y-4">

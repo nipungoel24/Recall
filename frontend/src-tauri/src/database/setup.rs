@@ -16,17 +16,27 @@ pub async fn initialize_database_on_startup(app: &AppHandle) -> Result<(), Strin
         .map_err(|e| format!("Failed to check first launch status: {}", e))?;
 
     if is_first_launch {
-        info!("First launch detected - will notify window when ready");
+        // Check if a legacy pre-SQLite-rename database exists to offer import.
+        // When no legacy database is present (the normal fresh-install path),
+        // initialize the fresh database immediately so `AppState` is managed
+        // before any frontend command runs on startup.
+        let has_legacy_db = match crate::brand_paths::resolve_app_data_dir(app) {
+            Ok(dir) => dir.join("meeting_minutes.db").is_file(),
+            Err(_) => false,
+        };
 
-        // Delay event emission to ensure window is ready and React listeners are registered
-        let app_handle = app.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
-            app_handle
-                .emit("first-launch-detected", ())
-                .expect("Failed to emit first-launch-detected event");
-            info!("Emitted first-launch-detected after delay");
-        });
+        if has_legacy_db {
+            info!("First launch with legacy database detected - will notify window when ready");
+            let app_handle = app.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
+                let _ = app_handle.emit("first-launch-detected", ());
+                info!("Emitted first-launch-detected after delay");
+            });
+        } else {
+            info!("First launch detected (no legacy DB) - initializing fresh database immediately");
+            crate::database::commands::initialize_fresh_database(app.clone()).await?;
+        }
     } else {
         // Normal flow - initialize database immediately
         let db_manager = DatabaseManager::new_from_app_handle(app)

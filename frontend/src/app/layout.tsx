@@ -24,7 +24,20 @@ import { RecordingPostProcessingProvider } from '@/contexts/RecordingPostProcess
 import { ImportAudioDialog, ImportDropOverlay } from '@/components/ImportAudio'
 import { ImportDialogProvider } from '@/contexts/ImportDialogContext'
 import { isAudioExtension, getAudioFormatsDisplayList } from '@/constants/audioFormats'
-import { ThemeProvider } from '@/contexts/ThemeContext'
+import { ThemeProvider, useTheme } from '@/contexts/ThemeContext'
+
+function ThemedToaster() {
+  const { resolvedTheme } = useTheme()
+  return (
+    <Toaster
+      theme={resolvedTheme}
+      position="bottom-center"
+      offset="5rem"
+      richColors
+      closeButton
+    />
+  )
+}
 
 
 const sourceSans3 = Source_Sans_3({
@@ -69,6 +82,7 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   const [showOnboarding, setShowOnboarding] = useState(false)
+  const [onboardingChecked, setOnboardingChecked] = useState(false)
   const [onboardingCompleted, setOnboardingCompleted] = useState(false)
 
   // Import audio state
@@ -98,6 +112,9 @@ export default function RootLayout({
         // successful `null` status path.
         setShowOnboarding(false)
         setOnboardingCompleted(true)
+      })
+      .finally(() => {
+        setOnboardingChecked(true)
       })
   }, [])
 
@@ -264,8 +281,10 @@ export default function RootLayout({
                               {/* Download progress toast provider - listens for background downloads */}
                               <DownloadProgressToastProvider />
 
-                              {/* Show onboarding or main app */}
-                              {showOnboarding ? (
+                              {/* Show onboarding or main app once status resolves */}
+                              {!onboardingChecked ? (
+                                <div className="flex h-dvh items-center justify-center bg-background" />
+                              ) : showOnboarding ? (
                                 <OnboardingFlow onComplete={handleOnboardingComplete} />
                               ) : (
                                 <div className="flex h-dvh overflow-hidden">
@@ -304,7 +323,7 @@ export default function RootLayout({
           </RecordingStateProvider>
           </MotionConfig>
 
-        <Toaster position="bottom-center" offset="5rem" richColors closeButton />
+        <ThemedToaster />
         </ThemeProvider>
       </body>
     </html>
