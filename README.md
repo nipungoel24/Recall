@@ -2,108 +2,54 @@
 
 **A private, local-first meeting operating system that turns conversations into searchable memory, decisions, context, and actionable work.**
 
-Recall captures your meetings, transcribes them on-device, generates summaries, extracts context, and makes everything searchable — all without sending your meeting data to external servers unless you explicitly choose a cloud provider.
-
-> **Developer Preview** — Recall can be built and used from source today. Official signed installers are not yet published. Users who want a normal consumer installer should wait for the first supported GitHub Release.
+Recall captures your meetings, transcribes them on-device, generates structured intelligence and summaries, links decisions and action items back to exact spoken timestamps, and keeps everything searchable — without sending your meeting data to external servers unless you explicitly configure a cloud provider.
 
 ## Project Status
 
 | Area | Status |
 | --- | --- |
-| Version | 0.4.0 |
-| Platforms | Windows, macOS, Linux |
-| Public binary release | **Not published yet** |
-| Installer signing | **Not operational for Recall releases** |
-| Updater | **Intentionally disabled** |
-| Stability | **Developer Preview / active development** |
+| Version | `0.4.0` |
+| App Identifier | `ai.recall.desktop` (`Recall Desktop`) |
+| Platforms | Windows (x64), macOS (Apple Silicon), Linux (x64) |
+| Installers | [GitHub Releases](https://github.com/nipungoel24/Recall/releases) (Windows `.exe`/`.msi`, macOS `.dmg`, Linux `.AppImage`/`.deb`, plus `SHA256SUMS.txt`) |
+| Telemetry | **Zero analytics / telemetry** |
+| Auto-Updater | **Intentionally disabled** (no third-party update feeds) |
 
-There are currently **no official GitHub Release assets**. The supported way to use Recall today is to **build from source** using the instructions below. Preview builds produced locally are unsigned.
+## Download & Install
+
+1. Open [GitHub Releases](https://github.com/nipungoel24/Recall/releases) and download the installer for your OS:
+   - **Windows (x64):** `Recall Desktop_0.4.0_x64-setup.exe` (recommended NSIS installer) or `.msi`
+   - **macOS (Apple Silicon):** `.dmg` disk image
+   - **Linux (x64):** `.AppImage` or `.deb`
+2. *(Optional)* Verify the download integrity against `SHA256SUMS.txt` attached to the release.
+3. Run the installer and follow the [First-Run Walkthrough](#first-run-walkthrough-models--audio--recording--intelligence) to download your preferred local transcription/summary models.
+
+> **Unsigned build note:** Community releases without commercial OS signing certificates may trigger a Windows SmartScreen or macOS Gatekeeper prompt on first launch. Only download installers from `https://github.com/nipungoel24/Recall/releases` or build directly from source below.
 
 ## What Recall Does
 
-- **Meeting recording** — captures and mixes microphone and system audio for local recording and transcription.
-- **On-device transcription** — uses Whisper or Parakeet models running entirely on your hardware. GPU-accelerated when available.
-- **Meeting summaries** — generates structured summaries from transcripts using local LLMs or optional cloud providers.
-- **Custom templates** — create and use your own summary templates with section-level instructions.
-- **Calendar view** — browse meetings by date range.
-- **Daily Brief** — a synthesized overview of your day's meetings.
-- **Context Memory** — extracts and deduplicates durable facts, decisions, actions, and questions across meetings.
-- **Meeting search** — search transcript content across your meeting history.
-- **Import & retranscription** — import audio/video files and transcribe them as meetings.
-- **Crash recovery** — automatic recovery of in-progress recordings after unexpected shutdowns.
-- **Light / Dark / System theme** — with accessible contrast and reduced-motion support.
+- **Meeting recording & audio source selection** — choose your microphone and system audio loopback device (or record mic-only) with live Pause/Resume/Stop controls and crash recovery.
+- **On-device speech-to-text** — run **Parakeet v3** (real-time local ONNX) or **OpenAI Whisper** (`tiny` → `large-v3` GGML) completely offline after one-click download inside **Settings → Models**.
+- **Built-in local AI & optional cloud summaries** — run local GGUF models (`Qwen 3.5`, `Gemma 3`) via the bundled `llama-helper` sidecar, connect **Ollama**, or opt into **Anthropic Claude**, **OpenAI**, **Groq**, **OpenRouter**, or any **OpenAI-compatible endpoint**.
+- **Meeting Workspace with Provenance** — switch cleanly between **Overview**, **Summary**, **Transcript**, **Tasks**, **Notes** (rich BlockNote editor persisted to SQLite), and **Context**, with citations jumping straight to the exact spoken transcript line.
+- **Calendar & Daily Brief** — browse meetings by date and synthesize a single end-of-day brief across all meetings on that day.
+- **Context Memory** — group related meetings (by project, client, or initiative) and track durable facts, decisions, actions, and open questions across sessions.
+- **Custom Templates** — customize summary structure with built-in and user-created JSON templates.
+- **Import & Retranscribe** — import `.wav`, `.mp3`, `.m4a`, `.mp4`, or `.ogg` recordings via bundled FFmpeg and transcribe them locally.
+- **Light / Dark / System theme** — WCAG AA verified contrast with reduced-motion support.
 
-## Privacy & Local-First Model
+## Quick Start (Build & Run from Source)
 
-Recall is **local-first, not network-free**.
+### Prerequisites
 
-### What stays on your device
+| Platform | Requirements |
+| --- | --- |
+| **All** | [Git](https://git-scm.com/), [Node.js 22 LTS](https://nodejs.org/) (with `corepack` for `pnpm`), [Rust stable](https://rustup.rs/), [CMake](https://cmake.org/download/) |
+| **Windows** | Windows 10/11 x64, [Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) (*Desktop development with C++* + Windows SDK), [LLVM/Clang](https://releases.llvm.org/) at `C:\Program Files\LLVM\bin` |
+| **macOS** | macOS 14.2+, Xcode Command Line Tools (`xcode-select --install`), Homebrew (`brew install cmake node`) |
+| **Linux (Debian/Ubuntu)** | `sudo apt install build-essential cmake git curl wget file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config` |
 
-Recall keeps its meeting data and application state locally unless the user explicitly chooses a cloud workflow.
-
-**Structured meeting data (SQLite):**
-
-- Meeting metadata
-- Transcripts
-- Summaries and templates
-- Context Memory (facts, decisions, actions, questions)
-
-**Local preferences and application state:**
-
-- Theme, UI preferences, and other application settings are stored locally using Recall's application-storage mechanisms (not all settings are SQLite rows).
-
-**Filesystem data:**
-
-- Audio recordings (`~/Music/recall-recordings` or legacy `meetily-recordings`)
-- Downloaded transcription models
-- Native sidecar/model files
-
-### Telemetry
-
-Recall ships with **no product analytics telemetry**. There is no analytics provider, no usage-data collection, and no telemetry consent screen. Application logs remain on your device.
-
-Automatic updating is disabled until Recall-controlled release infrastructure exists.
-
-### Cloud AI (optional)
-
-If you configure an optional cloud summarization provider, the transcript content required for that summary request will be sent to that provider. Cloud providers are entirely user-configured and can be left unused. Supported providers:
-
-- Anthropic Claude
-- Groq
-- OpenRouter
-- OpenAI
-- OpenAI-compatible endpoints (user-configured base URL + API key)
-
-### Model downloads
-
-Local models are downloaded on first use from external model hosts. Most current model assets use Hugging Face, while some remaining historical upstream-hosted assets are scheduled for migration before the first supported public release. These downloads require an internet connection. Once downloaded, local transcription and local-summary workflows run entirely on-device. If you explicitly configure a cloud summary provider, the transcript content required for that request is sent to that provider. See [docs/RECALL_EXTERNAL_ASSETS.md](docs/RECALL_EXTERNAL_ASSETS.md) for a full supply-chain inventory.
-
-## Installation
-
-### Official installers
-
-Official Recall installers are not yet published. Building from source is currently the supported Developer Preview path.
-
-When official releases become available, they will be at:
-
-```
-https://github.com/nipungoel24/Recall/releases
-```
-
-Do not download Recall installers from unofficial mirrors.
-
-### Build from source
-
-#### Prerequisites
-
-- **Git**
-- **Node.js 22 LTS** (currently verified; with corepack for pnpm)
-- **pnpm** (via corepack)
-- **Rust stable** (MSVC toolchain on Windows)
-- **CMake**
-- **Tauri platform dependencies** — see platform-specific instructions below
-
-#### Clone and install
+### 1. Clone & Install Dependencies
 
 ```bash
 git clone --recurse-submodules https://github.com/nipungoel24/Recall.git
@@ -112,295 +58,132 @@ corepack enable
 corepack pnpm install --frozen-lockfile
 ```
 
-If you already cloned without `--recurse-submodules`:
+> If you already cloned without `--recurse-submodules`, run `git submodule update --init --recursive` from the repo root.
 
-```bash
-git submodule update --init --recursive
-```
+### 2. Run in Development Mode
 
-### Windows
-
-Windows is the primary development and testing platform.
-
-#### Prerequisites
-
-- Windows 10/11 x64
-- [Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with "Desktop development with C++" workload
-- Windows SDK
-- [Rust](https://rustup.rs/) (MSVC toolchain)
-- [CMake](https://cmake.org/download/)
-- [LLVM/Clang](https://releases.llvm.org/) — the helper scripts assume installation at `C:\Program Files\LLVM\bin`
-- [Node.js 22 LTS](https://nodejs.org/) (currently verified environment; with corepack for pnpm)
-
-#### Run (development)
+The helper scripts automatically detect your GPU (CUDA / Metal / Vulkan / ROCm, or CPU fallback), compile the `llama-helper` sidecar, place it in `frontend/src-tauri/binaries/`, and start Tauri with hot reload:
 
 ```powershell
+# Windows
 cd frontend
 .\dev-gpu.bat
 ```
 
-This helper script will:
-
-1. Detect your GPU and select the appropriate acceleration feature
-2. Build the `llama-helper` sidecar
-3. Copy the sidecar binary to the correct location
-4. Start the Tauri development server
-
-If `dev-gpu.bat` reports that `pnpm` is not recognized, enable corepack shims:
-
-```powershell
-corepack enable pnpm
+```bash
+# macOS / Linux
+cd frontend
+./dev-gpu.sh
 ```
 
-#### Build (local production package)
+### 3. Build a Local Desktop Installer
 
 ```powershell
+# Windows (produces target/release/bundle/nsis/Recall Desktop_0.4.0_x64-setup.exe)
 cd frontend
 .\build-gpu.bat
 ```
 
-Locally produced packages are **unsigned**. Windows SmartScreen may warn about an unknown publisher.
+```bash
+# macOS / Linux
+cd frontend
+./build-gpu.sh
+```
 
-#### Manual alternative
+> **Note:** Locally built installers are unsigned. On Windows, you can install silently with `Recall Desktop_0.4.0_x64-setup.exe /S` or run the installer normally (SmartScreen may warn for unsigned local builds).
 
-If you prefer not to use the helper scripts, you must install dependencies, build the sidecar, and copy it before starting Tauri:
+#### Manual Build Alternative (CPU-only, Windows PowerShell)
 
 ```powershell
 cd frontend
 corepack pnpm install --frozen-lockfile
-cargo build -p llama-helper
-copy ..\target\debug\llama-helper.exe src-tauri\binaries\llama-helper-x86_64-pc-windows-msvc.exe
-corepack pnpm run tauri:dev
+cargo build --release -p llama-helper
+New-Item -ItemType Directory -Force src-tauri\binaries | Out-Null
+Copy-Item ..\target\release\llama-helper.exe src-tauri\binaries\llama-helper-x86_64-pc-windows-msvc.exe
+corepack pnpm run tauri build -- --bundles nsis
 ```
 
-Note: The sidecar binary must exist in `src-tauri/binaries/` before `tauri dev` will succeed. The helper scripts handle this automatically.
+See [docs/BUILDING.md](docs/BUILDING.md) and [docs/GPU_ACCELERATION.md](docs/GPU_ACCELERATION.md) for CUDA, Vulkan, Metal, ROCm, and Linux distro details.
 
-### macOS
+## First-Run Walkthrough (Models → Audio → Recording → Intelligence)
 
-#### Prerequisites
+1. **Launch Recall Desktop** — SQLite initializes cleanly on first boot with zero setup errors.
+2. **Download Local Models (`Settings → Models`)** —
+   - **Transcription:** Download **Parakeet v3 (Lightning)** for real-time English speed, or any **Whisper** model (`tiny`, `base`, `small`, `medium`, `large-v3`) for 99+ languages. Click a downloaded model to activate it.
+   - **Summarization:** Download a **Built-in AI** local GGUF model (`gemma3:1b`, `qwen3.5:2b`, `qwen3.5:4b`, `gemma3:4b`), or switch to **Ollama** / an optional cloud API in **Settings → Summary**.
+3. **Select Audio Sources (`Settings → Recordings`)** — pick your Microphone and System Audio loopback output (or leave on System Default; mic-only recording also works automatically).
+4. **Record or Import** —
+   - Click **Start Recording** from Home or the sidebar. Pause/Resume anytime, then click **Stop** to finalize audio and open the Meeting Workspace.
+   - Or click **Import Audio** in the sidebar to transcribe an existing audio/video file locally.
+5. **Review & Act** — read the timestamped transcript, generate structured intelligence and summaries, capture rich notes in **Notes**, track **Tasks**, and group meetings into **Contexts**.
 
-- macOS 14.2+ (deployment target; ScreenCaptureKit for system audio capture requires macOS 13+)
-- Xcode Command Line Tools: `xcode-select --install`
-- [Homebrew](https://brew.sh/)
-- [CMake](https://cmake.org/download/): `brew install cmake`
-- Node.js 22 LTS: `brew install node`
-- [Rust](https://rustup.rs/)
+## Privacy, Telemetry & Isolated Data Storage
 
-#### Run (development)
+Recall is **local-first, not network-free**:
 
-```bash
-cd frontend
-./dev-gpu.sh
-```
+- **Zero Telemetry:** Recall ships with no analytics provider, no usage-data collection, and no auto-updater feed. Application logs stay strictly on your device.
+- **Model Downloads:** Local model weights are downloaded on demand (primarily from Hugging Face) so the installer stays lean and you only download models your hardware supports. Once downloaded, transcription and local summarization work completely offline. See [docs/RECALL_EXTERNAL_ASSETS.md](docs/RECALL_EXTERNAL_ASSETS.md) for the full asset inventory.
+- **Optional Cloud AI:** Cloud summary providers (`Anthropic`, `OpenAI`, `Groq`, `OpenRouter`, custom OpenAI-compatible endpoints) are never contacted unless you explicitly configure them and provide an API key.
+- **Isolated from Legacy Meetily:** Recall uses its own Tauri identifier (`ai.recall.desktop`) and dedicated directories so it installs and runs cleanly alongside Meetily without modifying or deleting Meetily's database or recordings.
 
-Metal GPU acceleration is enabled automatically on macOS. No additional GPU configuration is required.
+### Data Locations
 
-#### Build (local production package)
-
-```bash
-cd frontend
-./build-gpu.sh
-```
-
-Locally produced `.app` bundles are **unsigned and unnotarized**. A production macOS release will require Apple Developer ID signing and notarization.
-
-### Linux
-
-#### Prerequisites (Debian/Ubuntu)
-
-```bash
-sudo apt update
-sudo apt install build-essential cmake git curl wget file \
-  libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
-  libayatana-appindicator3-dev librsvg2-dev pkg-config
-```
-
-#### Run (development)
-
-```bash
-cd frontend
-./dev-gpu.sh
-```
-
-The script auto-detects your GPU and selects the best acceleration backend. Falls back to CPU-only if no GPU SDK is found.
-
-#### Build (local production package)
-
-```bash
-cd frontend
-./build-gpu.sh
-```
-
-See [docs/BUILDING.md](docs/BUILDING.md) for detailed distribution-specific instructions and GPU setup guides.
-
-## GPU Acceleration
-
-Recall uses GPU acceleration for transcription when available. The build scripts auto-detect your hardware:
-
-| Platform | Acceleration | SDK Required |
+| Platform | App Data / SQLite DB / Models | Default Recordings Folder |
 | --- | --- | --- |
-| macOS | Metal / CoreML | None (enabled by default) |
-| Windows | CUDA (NVIDIA) | CUDA Toolkit |
-| Windows | Vulkan (AMD/Intel) | Vulkan SDK |
-| Windows | CPU fallback | OpenBLAS (optional) |
-| Linux | CUDA (NVIDIA) | CUDA Toolkit |
-| Linux | ROCm/HIP (AMD) | ROCm |
-| Linux | Vulkan | Vulkan SDK + OpenBLAS |
+| **Windows** | `%APPDATA%\ai.recall.desktop\` | `%USERPROFILE%\Music\Recall Recordings` |
+| **macOS** | `~/Library/Application Support/ai.recall.desktop/` | `~/Music/Recall Recordings` |
+| **Linux** | `~/.config/ai.recall.desktop/` | `~/Music/Recall Recordings` |
 
-> A GPU driver alone is not enough. You need the development SDK (CUDA Toolkit, Vulkan SDK, or ROCm) installed and discoverable.
+> For isolated testing or multi-profile setups, set the `RECALL_DATA_DIR` environment variable before launching `recall`.
 
-See [docs/GPU_ACCELERATION.md](docs/GPU_ACCELERATION.md) for details.
+## Developer Verification Commands
 
-## First Run
-
-1. Launch Recall.
-2. Complete the onboarding flow.
-3. Grant audio permissions when prompted (microphone required; screen recording required on macOS for system audio).
-4. Select and download a transcription model (Parakeet v3 is the default; larger Whisper models produce better results but require more memory and disk space).
-5. Optionally configure a summary provider (Anthropic, Groq, OpenRouter, OpenAI, or Ollama) or use the built-in local summarization.
-6. Start a recording. Speak naturally.
-7. Stop the recording. Recall processes the audio automatically.
-8. Open the meeting to view the transcript, summary, and extracted context.
-
-Larger models may require significant download time, disk space, and memory.
-
-## Local vs Cloud AI
-
-### Local (default)
-
-- **Transcription**: Whisper or Parakeet running on your device via whisper-rs / ONNX Runtime.
-- **Summarization**: Built-in local LLM via llama-helper sidecar (Qwen3.5, Gemma GGUFs) or Ollama if configured.
-
-### Cloud (optional, user-configured)
-
-If you choose to enable a cloud provider, Recall will send the transcript text required for that specific summary request. Cloud providers are never contacted without explicit user configuration. Supported providers:
-
-- Anthropic Claude
-- Groq
-- OpenRouter
-- OpenAI
-- OpenAI-compatible endpoints (user-configured base URL + API key)
-
-Cloud summarization is always described as **optional / user-configured** in the UI.
-
-## Meetily Upgrade Compatibility
-
-Recall evolved from [Meetily](https://github.com/Zackriya-Solutions/meetily). The Tauri application identifier remains `com.meetily.ai` — this is intentional.
-
-> This identifier is retained so existing Meetily data does not appear to disappear after the Recall rebrand. Recall intentionally preserves legacy data directories so existing recordings, transcripts, and database files can continue to be discovered. Do not manually rename or delete the existing application-data directory as an upgrade step.
-
-## Data Locations
-
-### Windows
-
-| Data | Path |
-| --- | --- |
-| App data / DB / models | `%APPDATA%\com.meetily.ai\` |
-| SQLite database | `%APPDATA%\com.meetily.ai\meeting_minutes.sqlite` |
-| Transcription models | `%APPDATA%\com.meetily.ai\models\` |
-| Default recordings | `%USERPROFILE%\Music\recall-recordings` |
-
-Fresh installs use `recall-recordings`. Pre-rename installs continue using `meetily-recordings` when that folder exists.
-
-### macOS
-
-| Data | Path |
-| --- | --- |
-| App data / DB / models | `~/Library/Application Support/com.meetily.ai/` |
-| Default recordings | `~/Music/recall-recordings` |
-
-### Linux
-
-| Data | Path |
-| --- | --- |
-| App data / DB / models | `~/.config/com.meetily.ai/` |
-| Default recordings | `~/Music/recall-recordings` |
-
-> Platform-specific application-data paths follow the Tauri app-data location for the `com.meetily.ai` identifier. macOS and Linux paths are conventional Tauri defaults; Windows paths are verified from application behavior.
-
-## Developer Commands
-
-### Install and build
+### Frontend (Typecheck + Unit/Design Tests + Contract Audit)
 
 ```bash
 cd frontend
-corepack pnpm install --frozen-lockfile
-corepack pnpm build
+corepack pnpm run verify
 ```
 
-### Tauri development
+Or run individually:
 
 ```bash
-# Auto-detect GPU (recommended)
-.\dev-gpu.bat          # Windows
-./dev-gpu.sh           # macOS / Linux
-
-# Or manually by GPU type
-corepack pnpm run tauri:dev:cpu
-corepack pnpm run tauri:dev:cuda
-corepack pnpm run tauri:dev:vulkan
-corepack pnpm run tauri:dev:metal
+corepack pnpm run typecheck      # tsc --noEmit
+corepack pnpm run test           # 716 unit, accessibility, contrast & regression gates
+corepack pnpm run test:contract  # 82 IPC & architecture contract checks
 ```
 
-### Rust validation
+### Rust Backend
 
 ```bash
-cd frontend
+cd frontend/src-tauri
 cargo fmt --all --check
 cargo check --workspace
 cargo clippy --workspace --all-targets
-cargo test --workspace
-```
-
-### Frontend tests
-
-```bash
-cd frontend
-node --test tests/lib/*.test.mjs
-node tests/contract/audit.mjs
+cargo test --lib
 ```
 
 ## Architecture
 
+```text
+Next.js 14 / React 18 / TypeScript (Static Export)
+                 ↓
+            Tauri 2 IPC
+                 ↓
+      Rust Core (frontend/src-tauri)
+  ├── Audio capture & mixing (CPAL / WASAPI / CoreAudio / PipeWire)
+  ├── On-device STT (whisper-rs + Parakeet ONNX Runtime)
+  ├── Local LLM sidecar (llama-helper / llama.cpp) + Ollama / Cloud adapters
+  ├── SQLite (WAL mode, migrations, provenance, Context Memory, FTS)
+  └── FFmpeg audio import & encoding
 ```
-Next.js 14 / React 18 / TypeScript
-            ↓
-        Tauri IPC
-            ↓
-          Rust
-            ↓
-SQLite / audio capture / transcription / summarization / context memory
-```
 
-Recall is a single self-contained Tauri 2 desktop application. No separate backend service is required at runtime.
+Recall is a single self-contained Tauri 2 desktop application — no separate Python or HTTP backend server is required at runtime.
 
-See [Architecture.md](Architecture.md) for the full architecture reference, [PRD.md](PRD.md) for the product requirements, and [Design.md](Design.md) for the design system.
+See [Architecture.md](Architecture.md), [PRD.md](PRD.md), [Design.md](Design.md), and [CONTRIBUTING.md](CONTRIBUTING.md) for deeper engineering references.
 
-## Release Blockers
+## License & Attribution
 
-The following areas are being actively hardened before the first supported public release:
+Licensed under the [MIT License](LICENSE.md).
 
-- Recall-owned update and release infrastructure
-- Signed Windows installers (Authenticode)
-- Signed and notarized macOS installers
-- Release-grade native QA across platforms
-- Migration of remaining upstream-controlled external assets (ffmpeg binaries, Parakeet v3 model host)
-- Download integrity and checksum verification
-- Installer upgrade and uninstall testing
-- Release compatibility validation
-
-See [docs/RECALL_EXTERNAL_ASSETS.md](docs/RECALL_EXTERNAL_ASSETS.md) for the full supply-chain inventory.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-Changes involving audio capture, native recording, database migrations, Context Memory, privacy behavior, external downloads, or release infrastructure must preserve compatibility and safety constraints. All changes should maintain the existing regression test gates.
-
-## License
-
-[MIT](LICENSE.md)
-
-## Attribution
-
-Recall builds on work from the [Meetily](https://github.com/Zackriya-Solutions/meetily) project by Zackriya Solutions. See [LICENSE.md](LICENSE.md) for full details.
+Recall builds on work from the open-source [Meetily](https://github.com/Zackriya-Solutions/meetily) project by Zackriya Solutions. See [LICENSE.md](LICENSE.md) for full details.

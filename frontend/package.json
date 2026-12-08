@@ -24,6 +24,10 @@
         "tauri:build:coreml": "tauri build -- --features coreml",
         "tauri:build:openblas": "tauri build -- --features openblas",
         "tauri:build:hipblas": "tauri build -- --features hipblas",
+        "typecheck": "tsc --noEmit",
+        "test": "node --test tests/lib/*.test.mjs",
+        "test:contract": "node tests/contract/audit.mjs",
+        "verify": "pnpm run typecheck && pnpm run test && pnpm run test:contract",
         "lint": "eslint ."
     },
     "dependencies": {
