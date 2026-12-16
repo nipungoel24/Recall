@@ -599,6 +599,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # Workaround for ort-sys 2.0.0-rc.10 build.rs on Windows runners with symlink privileges:
+          # ensure target/{profile}/{examples,deps} and target/{profile}/build/{examples,deps} exist.
+          $profile = "${{ steps.build-profile.outputs.profile }}"
+          New-Item -ItemType Directory -Force -Path "target\$profile\examples", "target\$profile\deps", "target\$profile\build\examples", "target\$profile\build\deps" | Out-Null
+
           Set-Location frontend
           $extra = "${{ inputs.build-args }} ${{ steps.build-features.outputs.features }}".Trim()
           $logFile = Join-Path $env:RUNNER_TEMP "tauri-build-windows.log"
