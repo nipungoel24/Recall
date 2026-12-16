@@ -603,12 +603,12 @@ jobs:
           $extra = "${{ inputs.build-args }} ${{ steps.build-features.outputs.features }}".Trim()
           $logFile = Join-Path $env:RUNNER_TEMP "tauri-build-windows.log"
           if ($extra) {
-            Write-Host "Running: pnpm run tauri build -- $extra"
+            Write-Host "Running: pnpm exec tauri build --bundles nsis,msi $extra"
             $argList = $extra -split '\s+'
-            & pnpm run tauri build -- @argList 2>&1 | Tee-Object -FilePath $logFile
+            & pnpm exec tauri build --bundles nsis,msi @argList 2>&1 | Tee-Object -FilePath $logFile
           } else {
-            Write-Host "Running: pnpm run tauri build -- --bundles nsis,msi"
-            & pnpm run tauri build -- --bundles nsis,msi 2>&1 | Tee-Object -FilePath $logFile
+            Write-Host "Running: pnpm exec tauri build --bundles nsis,msi"
+            & pnpm exec tauri build --bundles nsis,msi 2>&1 | Tee-Object -FilePath $logFile
           }
           if ($LASTEXITCODE -ne 0) {
             $tail = (Get-Content $logFile -Tail 25) -join " | "
