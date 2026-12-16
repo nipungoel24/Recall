@@ -511,6 +511,27 @@ jobs:
 
           echo "features=$FEATURES" >> "$GITHUB_OUTPUT"
 
+      - name: Configure LIBCLANG_PATH (Windows)
+        if: contains(inputs.platform, 'windows')
+        shell: pwsh
+        run: |
+          $candidates = @(
+            "C:\Program Files\LLVM\bin",
+            "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\Llvm\x64\bin",
+            "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\Llvm\x64\bin"
+          )
+          $found = $candidates | Where-Object { Test-Path (Join-Path $_ "libclang.dll") } | Select-Object -First 1
+          if (-not $found) {
+            $dll = Get-ChildItem -Path "C:\Program Files" -Filter "libclang.dll" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($dll) { $found = $dll.DirectoryName }
+          }
+          if ($found) {
+            Write-Host "Found libclang.dll at $found"
+            "LIBCLANG_PATH=$found" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          } else {
+            Write-Warning "libclang.dll not found in standard paths"
+          }
+
       - name: Build llama-helper sidecar (Windows)
         if: contains(inputs.platform, 'windows')
         shell: pwsh
@@ -572,7 +593,53 @@ jobs:
           path: frontend/src-tauri/binaries/ffmpeg-*
           key: ${{ runner.os }}-ffmpeg-${{ hashFiles('frontend/src-tauri/build.rs', 'frontend/src-tauri/build/ffmpeg.rs') }}    
 
-      - name: Build with Tauri
+      - name: Build Tauri application (Windows)
+        if: contains(inputs.platform, 'windows')
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          Set-Location frontend
+          $extra = "${{ inputs.build-args }} ${{ steps.build-features.outputs.features }}".Trim()
+          $logFile = Join-Path $env:RUNNER_TEMP "tauri-build-windows.log"
+          if ($extra) {
+            Write-Host "Running: pnpm run tauri build -- $extra"
+            $argList = $extra -split '\s+'
+            & pnpm run tauri build -- @argList 2>&1 | Tee-Object -FilePath $logFile
+          } else {
+            Write-Host "Running: pnpm run tauri build -- --bundles nsis,msi"
+            & pnpm run tauri build -- --bundles nsis,msi 2>&1 | Tee-Object -FilePath $logFile
+          }
+          if ($LASTEXITCODE -ne 0) {
+            $tail = (Get-Content $logFile -Tail 25) -join " | "
+            Write-Host "::error::Tauri Windows build failed (exit $LASTEXITCODE): $tail"
+            exit $LASTEXITCODE
+          }
+
+      - name: Upload Windows installers to GitHub Release
+        if: contains(inputs.platform, 'windows') && inputs.release-id != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ inputs.release-tag }}"
+          if (-not $tag) { $tag = "v${{ steps.get-version.outputs.version }}" }
+          $profile = "${{ steps.build-profile.outputs.profile }}"
+          $files = @()
+          $files += Get-ChildItem -Path "target\$profile\bundle\nsis\*.exe" -ErrorAction SilentlyContinue
+          $files += Get-ChildItem -Path "target\$profile\bundle\msi\*.msi" -ErrorAction SilentlyContinue
+          if ($files.Count -eq 0) {
+            Write-Host "::error::No Windows installers found in target\$profile\bundle"
+            exit 1
+          }
+          foreach ($f in $files) {
+            Write-Host "Uploading $($f.FullName) to release $tag..."
+            gh release upload "$tag" "$($f.FullName)" --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Build with Tauri (macOS/Linux)
+        if: "!contains(inputs.platform, 'windows')"
         id: tauri-build
         uses: tauri-apps/tauri-action@v0
         env:
