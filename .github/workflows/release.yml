@@ -142,23 +142,50 @@ jobs:
             gh api -H "Accept: application/octet-stream" "repos/${{ github.repository }}/releases/assets/${ASSET_ID}" > "${ASSET_NAME}"
           done
           if ls -A . | grep -q .; then
-            sha256sum * > SHA256SUMS.txt
-            cat SHA256SUMS.txt
-            gh release upload "${{ needs.create-release.outputs.tag }}" SHA256SUMS.txt --clobber
+            sha256sum * > ../SHA256SUMS.txt
+            cat ../SHA256SUMS.txt
           fi
 
-      - name: Publish release
-        if: ${{ !inputs.draft }}
+      - name: Upload SHA256SUMS.txt and publish release
         uses: actions/github-script@v7
         with:
           script: |
-            await github.rest.repos.updateRelease({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              release_id: Number('${{ needs.create-release.outputs.release-id }}'),
-              draft: false,
-            });
-            console.log('Published release ${{ needs.create-release.outputs.tag }}');
+            const fs = require('fs');
+            const releaseId = Number('${{ needs.create-release.outputs.release-id }}');
+            if (fs.existsSync('SHA256SUMS.txt')) {
+              const existing = await github.rest.repos.listReleaseAssets({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                release_id: releaseId,
+              });
+              for (const asset of existing.data) {
+                if (asset.name === 'SHA256SUMS.txt') {
+                  await github.rest.repos.deleteReleaseAsset({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    asset_id: asset.id,
+                  });
+                }
+              }
+              await github.rest.repos.uploadReleaseAsset({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                release_id: releaseId,
+                name: 'SHA256SUMS.txt',
+                data: fs.readFileSync('SHA256SUMS.txt'),
+                headers: { 'content-type': 'text/plain; charset=utf-8' },
+              });
+              console.log('Uploaded SHA256SUMS.txt');
+            }
+            if ('${{ inputs.draft }}' !== 'true') {
+              await github.rest.repos.updateRelease({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                release_id: releaseId,
+                draft: false,
+              });
+              console.log('Published release ${{ needs.create-release.outputs.tag }}');
+            }
 
       - name: Write release summary
         run: |
