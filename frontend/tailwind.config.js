@@ -16,7 +16,13 @@ module.exports = {
   	extend: {
   		fontFamily: {
   			sans: [
-  				'var(--font-source-sans-3)'
+  				'Inter',
+  				'Segoe UI Variable',
+  				'Segoe UI',
+  				'-apple-system',
+  				'BlinkMacSystemFont',
+  				'system-ui',
+  				'sans-serif'
   			],
   			mono: [
   				'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', 'Courier New', 'monospace'
