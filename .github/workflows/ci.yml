@@ -85,4 +85,4 @@ jobs:
 
       - name: Run Rust unit tests
         working-directory: frontend/src-tauri
-        run: cargo test --lib
+        run: cargo test --lib -- --test-threads=1
