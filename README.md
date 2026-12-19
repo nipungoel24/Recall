@@ -1,33 +1,73 @@
-# Recall
+<div align="center">
+  <img src="frontend/public/icon_128x128.png" alt="Recall Desktop Icon" width="84" height="84" />
+  <h1>Recall</h1>
+  <p><strong>A private, local-first meeting operating system that turns conversations into searchable memory, decisions, context, and actionable work.</strong></p>
 
-**A private, local-first meeting operating system that turns conversations into searchable memory, decisions, context, and actionable work.**
+  <p>
+    <a href="https://github.com/nipungoel24/Recall/actions/workflows/ci.yml">
+      <img src="https://github.com/nipungoel24/Recall/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI Status" />
+    </a>
+    <a href="https://github.com/nipungoel24/Recall/releases/latest">
+      <img src="https://img.shields.io/github/v/release/nipungoel24/Recall?label=Release&color=2563EB" alt="Latest Release" />
+    </a>
+    <a href="LICENSE.md">
+      <img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT License" />
+    </a>
+    <img src="https://img.shields.io/badge/Telemetry-Zero-0f766e" alt="Zero Telemetry" />
+    <img src="https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux-475569" alt="Platforms" />
+  </p>
 
-Recall captures your meetings, transcribes them on-device, generates structured intelligence and summaries, links decisions and action items back to exact spoken timestamps, and keeps everything searchable — without sending your meeting data to external servers unless you explicitly configure a cloud provider.
+  <p>
+    <a href="https://github.com/nipungoel24/Recall/releases/latest"><strong>Download Recall Desktop</strong></a> ·
+    <a href="#quick-start-build--run-from-source">Build from Source</a> ·
+    <a href="#first-run-walkthrough-models--audio--recording--intelligence">First-Run Guide</a> ·
+    <a href="CHANGELOG.md">Changelog</a> ·
+    <a href="SECURITY.md">Security</a>
+  </p>
+</div>
 
-## Project Status
+---
 
-| Area | Status |
+Recall captures your meetings, transcribes them on-device, generates structured intelligence and summaries, links every decision and action item back to the exact spoken timestamp, and keeps everything searchable — without sending your meeting data to external servers unless you explicitly configure a cloud provider.
+
+## Interface Preview
+
+| Home Dashboard (Light) | Editorial Transcript Workspace (Dark) |
 | --- | --- |
-| Version | `0.4.0` |
-| App Identifier | `ai.recall.desktop` (`Recall Desktop`) |
-| Platforms | Windows (x64 prebuilt installer), macOS & Linux (build from source) |
-| Installers | [GitHub Releases](https://github.com/nipungoel24/Recall/releases) (Windows `.exe`/`.msi` + `SHA256SUMS.txt`) |
-| Telemetry | **Zero analytics / telemetry** |
-| Auto-Updater | **Intentionally disabled** (no third-party update feeds) |
+| ![Recall Home Dashboard Light Mode](docs/screenshots/home-light.png) | ![Recall Meeting Workspace Dark Mode](docs/screenshots/workspace-transcript-dark.png) |
+
+<details>
+<summary>More screenshots (Dark Home, Light Workspace Overview & Transcript)</summary>
+
+| Home Dashboard (Dark) | Meeting Workspace Overview (Light) |
+| --- | --- |
+| ![Recall Home Dashboard Dark Mode](docs/screenshots/home-dark.png) | ![Recall Meeting Workspace Overview Light Mode](docs/screenshots/workspace-overview-light.png) |
+
+</details>
 
 ## Download & Install
 
-1. **Windows (x64):** Open [GitHub Releases](https://github.com/nipungoel24/Recall/releases) and download `Recall Desktop_0.4.0_x64-setup.exe` (recommended NSIS installer) or the `.msi` package.
-2. *(Optional)* Verify the download integrity against `SHA256SUMS.txt` attached to the release.
-3. **macOS & Linux:** Build directly from source using `./build-gpu.sh` below (prebuilt macOS/Linux release installers are gated until Recall-owned FFmpeg SHA-256 mirrors are pinned).
-4. Run the installer and follow the [First-Run Walkthrough](#first-run-walkthrough-models--audio--recording--intelligence) to download your preferred local transcription/summary models.
+| Platform | Distribution | Integrity |
+| --- | --- | --- |
+| **Windows (x64)** | [Download `Recall.Desktop_0.4.0_x64-setup.exe` (NSIS) or `.msi`](https://github.com/nipungoel24/Recall/releases/latest) | Verified via [`SHA256SUMS.txt`](https://github.com/nipungoel24/Recall/releases/latest) + pinned FFmpeg SHA-256 |
+| **macOS (Apple Silicon)** | Build from source via `./build-gpu.sh` (Metal GPU auto-enabled) | Prebuilt release gated until Recall-owned FFmpeg SHA-256 mirror is pinned |
+| **Linux (x64)** | Build from source via `./build-gpu.sh` | Prebuilt release gated until Recall-owned FFmpeg SHA-256 mirror is pinned |
 
-> **Unsigned build note:** Community releases without commercial OS signing certificates may trigger a Windows SmartScreen or macOS Gatekeeper prompt on first launch. Only download installers from `https://github.com/nipungoel24/Recall/releases` or build directly from source below.
+### Installing on Windows
+
+1. Download **`Recall.Desktop_0.4.0_x64-setup.exe`** (recommended) or **`Recall.Desktop_0.4.0_x64_en-US.msi`** from [GitHub Releases](https://github.com/nipungoel24/Recall/releases/latest).
+2. *(Optional)* Verify integrity against `SHA256SUMS.txt`:
+   ```powershell
+   Get-FileHash .\Recall.Desktop_0.4.0_x64-setup.exe -Algorithm SHA256
+   ```
+3. Run the installer and follow the [First-Run Walkthrough](#first-run-walkthrough-models--audio--recording--intelligence) to download your preferred local transcription and summary models.
+
+> **Unsigned build note:** Community releases without commercial OS signing certificates may trigger a Windows SmartScreen prompt on first launch. Only download installers from `https://github.com/nipungoel24/Recall/releases` or build directly from source below.
 
 ## What Recall Does
 
 - **Meeting recording & audio source selection** — choose your microphone and system audio loopback device (or record mic-only) with live Pause/Resume/Stop controls and crash recovery.
-- **On-device speech-to-text** — run **Parakeet v3** (real-time local ONNX) or **OpenAI Whisper** (`tiny` → `large-v3` GGML) completely offline after one-click download inside **Settings → Models**.
+- **On-device speech-to-text** — run **Parakeet v3 (Lightning)** (real-time local ONNX) or **OpenAI Whisper** (`tiny` → `large-v3` GGML) completely offline after one-click download inside **Settings → Models**.
 - **Built-in local AI & optional cloud summaries** — run local GGUF models (`Qwen 3.5`, `Gemma 3`) via the bundled `llama-helper` sidecar, connect **Ollama**, or opt into **Anthropic Claude**, **OpenAI**, **Groq**, **OpenRouter**, or any **OpenAI-compatible endpoint**.
 - **Meeting Workspace with Provenance** — switch cleanly between **Overview**, **Summary**, **Transcript**, **Tasks**, **Notes** (rich BlockNote editor persisted to SQLite), and **Context**, with citations jumping straight to the exact spoken transcript line.
 - **Calendar & Daily Brief** — browse meetings by date and synthesize a single end-of-day brief across all meetings on that day.
@@ -35,6 +75,18 @@ Recall captures your meetings, transcribes them on-device, generates structured 
 - **Custom Templates** — customize summary structure with built-in and user-created JSON templates.
 - **Import & Retranscribe** — import `.wav`, `.mp3`, `.m4a`, `.mp4`, or `.ogg` recordings via bundled FFmpeg and transcribe them locally.
 - **Light / Dark / System theme** — WCAG AA verified contrast with reduced-motion support.
+
+## First-Run Walkthrough (Models → Audio → Recording → Intelligence)
+
+1. **Launch Recall Desktop** — SQLite initializes cleanly on first boot with zero setup errors.
+2. **Download Local Models (`Settings → Models`)** —
+   - **Transcription:** Download **Parakeet v3 (Lightning)** for real-time English speed, or any **Whisper** model (`tiny`, `base`, `small`, `medium`, `large-v3`) for 99+ languages. Click a downloaded model to activate it.
+   - **Summarization:** Download a **Built-in AI** local GGUF model (`gemma3:1b`, `qwen3.5:2b`, `qwen3.5:4b`, `gemma3:4b`), or switch to **Ollama** / an optional cloud API in **Settings → Summary**.
+3. **Select Audio Sources (`Settings → Recordings`)** — pick your Microphone and System Audio loopback output (or leave on System Default; mic-only recording works automatically).
+4. **Record or Import** —
+   - Click **Start Recording** from Home or the sidebar. Pause/Resume anytime, click **Recording in progress** in the sidebar to jump back from any view, then click **Stop** to finalize audio and open the Meeting Workspace.
+   - Or click **Import Audio** in the sidebar to transcribe an existing audio/video file locally.
+5. **Review & Act** — read the timestamped transcript, generate structured intelligence and summaries, capture rich notes in **Notes**, track **Tasks**, and group meetings into **Contexts**.
 
 ## Quick Start (Build & Run from Source)
 
@@ -88,9 +140,7 @@ cd frontend
 ./build-gpu.sh
 ```
 
-> **Note:** Locally built installers are unsigned. On Windows, you can install silently with `Recall Desktop_0.4.0_x64-setup.exe /S` or run the installer normally (SmartScreen may warn for unsigned local builds).
-
-#### Manual Build Alternative (CPU-only, Windows PowerShell)
+#### Manual Build Alternative (Portable CPU Profile, Windows PowerShell)
 
 ```powershell
 cd frontend
@@ -98,29 +148,17 @@ corepack pnpm install --frozen-lockfile
 cargo build --release -p llama-helper
 New-Item -ItemType Directory -Force src-tauri\binaries | Out-Null
 Copy-Item ..\target\release\llama-helper.exe src-tauri\binaries\llama-helper-x86_64-pc-windows-msvc.exe
-corepack pnpm run tauri build -- --bundles nsis
+corepack pnpm exec tauri build --bundles nsis,msi
 ```
 
 See [docs/BUILDING.md](docs/BUILDING.md) and [docs/GPU_ACCELERATION.md](docs/GPU_ACCELERATION.md) for CUDA, Vulkan, Metal, ROCm, and Linux distro details.
-
-## First-Run Walkthrough (Models → Audio → Recording → Intelligence)
-
-1. **Launch Recall Desktop** — SQLite initializes cleanly on first boot with zero setup errors.
-2. **Download Local Models (`Settings → Models`)** —
-   - **Transcription:** Download **Parakeet v3 (Lightning)** for real-time English speed, or any **Whisper** model (`tiny`, `base`, `small`, `medium`, `large-v3`) for 99+ languages. Click a downloaded model to activate it.
-   - **Summarization:** Download a **Built-in AI** local GGUF model (`gemma3:1b`, `qwen3.5:2b`, `qwen3.5:4b`, `gemma3:4b`), or switch to **Ollama** / an optional cloud API in **Settings → Summary**.
-3. **Select Audio Sources (`Settings → Recordings`)** — pick your Microphone and System Audio loopback output (or leave on System Default; mic-only recording also works automatically).
-4. **Record or Import** —
-   - Click **Start Recording** from Home or the sidebar. Pause/Resume anytime, then click **Stop** to finalize audio and open the Meeting Workspace.
-   - Or click **Import Audio** in the sidebar to transcribe an existing audio/video file locally.
-5. **Review & Act** — read the timestamped transcript, generate structured intelligence and summaries, capture rich notes in **Notes**, track **Tasks**, and group meetings into **Contexts**.
 
 ## Privacy, Telemetry & Isolated Data Storage
 
 Recall is **local-first, not network-free**:
 
-- **Zero Telemetry:** Recall ships with no analytics provider, no usage-data collection, and no auto-updater feed. Application logs stay strictly on your device.
-- **Model Downloads:** Local model weights are downloaded on demand (primarily from Hugging Face) so the installer stays lean and you only download models your hardware supports. Once downloaded, transcription and local summarization work completely offline. See [docs/RECALL_EXTERNAL_ASSETS.md](docs/RECALL_EXTERNAL_ASSETS.md) for the full asset inventory.
+- **Zero Telemetry:** Recall ships with no analytics provider, no usage-data collection, and no auto-updater feed. Application logs stay strictly on your device. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md) and [SECURITY.md](SECURITY.md).
+- **Model Downloads:** Local model weights are downloaded on demand (primarily from Hugging Face) so the installer stays lean and you only download models your hardware supports. Once downloaded, transcription and local summarization work completely offline. See [docs/RECALL_EXTERNAL_ASSETS.md](docs/RECALL_EXTERNAL_ASSETS.md).
 - **Optional Cloud AI:** Cloud summary providers (`Anthropic`, `OpenAI`, `Groq`, `OpenRouter`, custom OpenAI-compatible endpoints) are never contacted unless you explicitly configure them and provide an API key.
 - **Isolated from Legacy Meetily:** Recall uses its own Tauri identifier (`ai.recall.desktop`) and dedicated directories so it installs and runs cleanly alongside Meetily without modifying or deleting Meetily's database or recordings.
 
@@ -164,11 +202,11 @@ cargo test --lib
 ## Architecture
 
 ```text
-Next.js 14 / React 18 / TypeScript (Static Export)
-                 ↓
-            Tauri 2 IPC
-                 ↓
-      Rust Core (frontend/src-tauri)
+Next.js 14 / React 18 / TypeScript (Static Export, Offline-Buildable)
+                          ↓
+                     Tauri 2 IPC
+                          ↓
+               Rust Core (frontend/src-tauri)
   ├── Audio capture & mixing (CPAL / WASAPI / CoreAudio / PipeWire)
   ├── On-device STT (whisper-rs + Parakeet ONNX Runtime)
   ├── Local LLM sidecar (llama-helper / llama.cpp) + Ollama / Cloud adapters
@@ -178,7 +216,16 @@ Next.js 14 / React 18 / TypeScript (Static Export)
 
 Recall is a single self-contained Tauri 2 desktop application — no separate Python or HTTP backend server is required at runtime.
 
-See [Architecture.md](Architecture.md), [PRD.md](PRD.md), [Design.md](Design.md), and [CONTRIBUTING.md](CONTRIBUTING.md) for deeper engineering references.
+## Project Documentation
+
+- [Architecture.md](Architecture.md) — system architecture and IPC boundaries
+- [Design.md](Design.md) — semantic design tokens, accessibility, and typography
+- [PRD.md](PRD.md) — product requirements and scope
+- [CHANGELOG.md](CHANGELOG.md) — release history
+- [CONTRIBUTING.md](CONTRIBUTING.md) — contributor workflow and required CI gates
+- [SECURITY.md](SECURITY.md) — security architecture and vulnerability reporting
+- [PRIVACY_POLICY.md](PRIVACY_POLICY.md) — local-first data handling policy
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community standards
 
 ## License & Attribution
 

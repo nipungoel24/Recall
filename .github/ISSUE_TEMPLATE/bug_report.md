@@ -1,46 +1,32 @@
 ---
 name: Bug Report
-about: Create a report to help us improve
+about: Report a bug in Recall Desktop
 title: '[BUG] '
 labels: bug
 assignees: ''
 ---
 
 ## Bug Description
-[Provide a clear and concise description of the bug]
-
-## Current Behavior
-[Describe what is currently happening]
-
-## Expected Behavior
-[Describe what you expected to happen]
+<!-- Provide a clear and concise description of what went wrong. -->
 
 ## Steps to Reproduce
-1. [First step]
-2. [Second step]
-3. [And so on...]
+1.
+2.
+3.
+
+## Expected Behavior
+<!-- What did you expect to happen? -->
+
+## Actual Behavior
+<!-- What happened instead? -->
 
 ## Environment
-- OS: [e.g., macOS, Windows, Linux]
-- Browser: [e.g., Chrome, Firefox, Safari]
-- Version: [e.g., 1.0.0]
-- Node Version: [e.g., 18.0.0]
-- npm/pnpm Version: [e.g., 8.0.0]
+- **OS:** [e.g., Windows 11 x64, macOS 15 Apple Silicon, Ubuntu 24.04]
+- **Recall Version:** [e.g., 0.4.0]
+- **Install Method:** [GitHub Release NSIS `.exe` / `.msi` / Built from source]
+- **Transcription Model:** [e.g., Parakeet v3 / Whisper tiny / small]
+- **Summary Provider:** [e.g., Built-in AI (Qwen 3.5 / Gemma 3) / Ollama / Cloud]
+- **Hardware (CPU/GPU):** [e.g., Intel i7 / NVIDIA RTX / Apple M3]
 
-## Screenshots/Videos
-[If applicable, add screenshots or videos to help explain your problem]
-
-## Error Messages
-[If applicable, paste any error messages you're seeing]
-
-## Additional Context
-[Add any other context about the problem here]
-
-## Possible Solution
-[If you have suggestions on how to fix the issue, please describe them here]
-
-## Checklist
-- [ ] I have searched for similar issues
-- [ ] I have provided all required information
-- [ ] I have included screenshots/videos if applicable
-- [ ] I have included error messages if applicable 
+## Logs / Screenshots
+<!-- Attach screenshots or relevant error messages from Recall. -->

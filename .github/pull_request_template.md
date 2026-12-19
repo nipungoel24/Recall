@@ -1,36 +1,26 @@
 ## Description
-[Provide a detailed description of your changes]
+<!-- Briefly describe what this PR changes and why. -->
 
 ## Related Issue
-[Link to the issue this PR addresses (e.g., "Fixes #123")]
+<!-- Link the issue this PR addresses (e.g., "Fixes #123"). -->
 
 ## Type of Change
 - [ ] Bug fix
 - [ ] New feature
-- [ ] Documentation update
-- [ ] Performance improvement
-- [ ] Code refactoring
-- [ ] Other (please describe)
+- [ ] UI / Design System update
+- [ ] Documentation / CI update
+- [ ] Refactor / Performance improvement
 
-## Testing
-- [ ] Unit tests added/updated
-- [ ] Manual testing performed
-- [ ] All tests pass
-
-## Documentation
-- [ ] Documentation updated
-- [ ] No documentation needed
+## Verification
+- [ ] `cd frontend && corepack pnpm run verify` (`tsc --noEmit`, 716 frontend tests, 82 contract checks)
+- [ ] `cd frontend/src-tauri && cargo fmt --all --check && cargo test --lib`
+- [ ] Tested manually in Recall Desktop (Light & Dark mode if UI changed)
 
 ## Checklist
-- [ ] Code follows project style
-- [ ] Self-reviewed the code
-- [ ] Added comments for complex code
-- [ ] Updated README if needed
-- [ ] Branch is up to date with devtest
-- [ ] No merge conflicts
+- [ ] Branch is up to date with `main`
+- [ ] Uses semantic design tokens only (no hardcoded raw palette classes)
+- [ ] Preserves zero-telemetry and local-first privacy guarantees
+- [ ] Documentation (`README.md`, `CHANGELOG.md`) updated if needed
 
-## Screenshots (if applicable)
-[Add screenshots here if your changes affect the UI]
-
-## Additional Notes
-[Add any additional information that might be helpful for reviewers] 
+## Screenshots (if UI changed)
+<!-- Attach Light and Dark mode screenshots where applicable. -->
