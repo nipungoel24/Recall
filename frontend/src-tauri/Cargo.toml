@@ -1,6 +1,6 @@
 [package]
 name = "recall"
-version = "0.4.0"
+version = "1.0.0"
 description = "Recall - a privacy-first desktop meeting intelligence app (record, transcribe, summarize, remember)"
 authors = ["Sujith S"]
 license = "MIT"

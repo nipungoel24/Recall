@@ -49,16 +49,16 @@ Recall captures your meetings, transcribes them on-device, generates structured 
 
 | Platform | Distribution | Integrity |
 | --- | --- | --- |
-| **Windows (x64)** | [Download `Recall.Desktop_0.4.0_x64-setup.exe` (NSIS) or `.msi`](https://github.com/nipungoel24/Recall/releases/latest) | Verified via [`SHA256SUMS.txt`](https://github.com/nipungoel24/Recall/releases/latest) + pinned FFmpeg SHA-256 |
+| **Windows (x64)** | [Download `Recall.Desktop_1.0.0_x64-setup.exe` (NSIS) or `.msi`](https://github.com/nipungoel24/Recall/releases/latest) | Verified via [`SHA256SUMS.txt`](https://github.com/nipungoel24/Recall/releases/latest) + pinned FFmpeg SHA-256 |
 | **macOS (Apple Silicon)** | Build from source via `./build-gpu.sh` (Metal GPU auto-enabled) | Prebuilt release gated until Recall-owned FFmpeg SHA-256 mirror is pinned |
 | **Linux (x64)** | Build from source via `./build-gpu.sh` | Prebuilt release gated until Recall-owned FFmpeg SHA-256 mirror is pinned |
 
 ### Installing on Windows
 
-1. Download **`Recall.Desktop_0.4.0_x64-setup.exe`** (recommended) or **`Recall.Desktop_0.4.0_x64_en-US.msi`** from [GitHub Releases](https://github.com/nipungoel24/Recall/releases/latest).
+1. Download **`Recall.Desktop_1.0.0_x64-setup.exe`** (recommended) or **`Recall.Desktop_1.0.0_x64_en-US.msi`** from [GitHub Releases](https://github.com/nipungoel24/Recall/releases/latest).
 2. *(Optional)* Verify integrity against `SHA256SUMS.txt`:
    ```powershell
-   Get-FileHash .\Recall.Desktop_0.4.0_x64-setup.exe -Algorithm SHA256
+   Get-FileHash .\Recall.Desktop_1.0.0_x64-setup.exe -Algorithm SHA256
    ```
 3. Run the installer and follow the [First-Run Walkthrough](#first-run-walkthrough-models--audio--recording--intelligence) to download your preferred local transcription and summary models.
 
@@ -129,7 +129,7 @@ cd frontend
 ### 3. Build a Local Desktop Installer
 
 ```powershell
-# Windows (produces target/release/bundle/nsis/Recall Desktop_0.4.0_x64-setup.exe)
+# Windows (produces target/release/bundle/nsis/Recall Desktop_1.0.0_x64-setup.exe)
 cd frontend
 .\build-gpu.bat
 ```

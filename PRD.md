@@ -35,7 +35,7 @@ This document describes the ACTUAL reconciled repository at Phase 0 completion. 
 CAPTURE → UNDERSTAND → REMEMBER → ACT → REVISIT
 ```
 
-## Current Features (verified in code, v0.4.0)
+## Current Features (verified in code, v1.0.0)
 
 | Feature | State | Notes |
 |---|---|---|

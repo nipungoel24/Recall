@@ -15,7 +15,7 @@ import Image from 'next/image';
  * credit, not as product identity.
  */
 export function About() {
-    const [currentVersion, setCurrentVersion] = useState<string>('0.4.0');
+    const [currentVersion, setCurrentVersion] = useState<string>('1.0.0');
 
     useEffect(() => {
         getVersion().then(setCurrentVersion).catch(console.error);

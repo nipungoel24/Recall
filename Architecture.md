@@ -7,7 +7,7 @@ Current architecture is verified against code. Target architecture is aspiration
 
 ### Shape
 
-Recall is a single self-contained **Tauri 2 desktop application** (v0.4.0). No separate backend service is required at runtime.
+Recall is a single self-contained **Tauri 2 desktop application** (v1.0.0). No separate backend service is required at runtime.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐

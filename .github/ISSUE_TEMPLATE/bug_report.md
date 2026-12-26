@@ -22,7 +22,7 @@ assignees: ''
 
 ## Environment
 - **OS:** [e.g., Windows 11 x64, macOS 15 Apple Silicon, Ubuntu 24.04]
-- **Recall Version:** [e.g., 0.4.0]
+- **Recall Version:** [e.g., 1.0.0]
 - **Install Method:** [GitHub Release NSIS `.exe` / `.msi` / Built from source]
 - **Transcription Model:** [e.g., Parakeet v3 / Whisper tiny / small]
 - **Summary Provider:** [e.g., Built-in AI (Qwen 3.5 / Gemma 3) / Ollama / Cloud]
