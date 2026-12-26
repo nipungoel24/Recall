@@ -245,27 +245,27 @@ export function MeetingWorkspace({
       <header className="flex h-14 flex-shrink-0 items-center justify-between border-b border-border/70 bg-surface px-5 gap-4">
         <h1 className="sr-only">{meeting.title}</h1>
         {/* Left: Home navigation and meeting identity */}
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden">
           <button
             type="button"
             onClick={() => router.push(routes.home())}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Back to Home"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Home</span>
           </button>
-          <span className="h-4 w-px bg-border/80" aria-hidden="true" />
+          <span className="h-4 w-px shrink-0 bg-border/80" aria-hidden="true" />
           <span
-            className="truncate text-[15px] font-semibold tracking-[-0.015em] text-foreground max-w-[200px] sm:max-w-[320px] lg:max-w-[460px]"
+            className="truncate text-[15px] font-semibold tracking-[-0.015em] text-foreground"
             title={meeting.title}
           >
             {meeting.title}
           </span>
           {happenedLabel && (
             <>
-              <span className="hidden md:inline h-3.5 w-px bg-border/70" aria-hidden="true" />
-              <span className="hidden md:inline flex-shrink-0 text-xs text-muted-foreground tabular-nums">
+              <span className="hidden xl:inline h-3.5 w-px shrink-0 bg-border/70" aria-hidden="true" />
+              <span className="hidden xl:inline flex-shrink-0 text-xs text-muted-foreground tabular-nums">
                 {happenedLabel}
               </span>
             </>

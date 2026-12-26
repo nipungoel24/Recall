@@ -4,12 +4,20 @@ import { useState, useEffect, useCallback, useRef, forwardRef, useImperativeHand
 import dynamic from 'next/dynamic';
 import { Summary, SummaryDataResponse, SummaryFormat, BlockNoteBlock } from '@/types';
 import { AISummary } from './index';
-import { Block } from '@blocknote/core';
+import { Block, BlockNoteEditor, PartialBlock } from '@blocknote/core';
 import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
 import { blocksToMarkdownSafely } from '@/lib/blocknote-markdown';
 import { useTheme } from "@/contexts/ThemeContext";
 import { toast } from 'sonner';
+import {
+  classifyBlockTypeForFile,
+  isLocalAttachmentRef,
+  openNoteAttachment,
+  pickNoteFolder,
+  resolveNoteAttachmentUrl,
+  uploadNoteFile,
+} from '@/lib/noteAttachments';
 import "@blocknote/shadcn/style.css";
 
 // Dynamically import BlockNote Editor to avoid SSR issues
@@ -33,6 +41,8 @@ interface BlockNoteSummaryViewProps {
 export interface BlockNoteSummaryViewRef {
   saveSummary: () => Promise<void>;
   getMarkdown: () => Promise<string>;
+  insertFileAttachment: (file: File) => Promise<void>;
+  insertFolderLink: () => Promise<void>;
   isDirty: boolean;
 }
 
@@ -82,11 +92,27 @@ export const BlockNoteSummaryView = forwardRef<BlockNoteSummaryViewRef, BlockNot
   const [currentBlocks, setCurrentBlocks] = useState<Block[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const isContentLoaded = useRef(false);
+  const blocknoteEditorRef = useRef<BlockNoteEditor | null>(null);
   const { resolvedTheme } = useTheme();
+
+  const uploadFile = useCallback(
+    async (file: File) => {
+      try {
+        return await uploadNoteFile(file, meeting?.id);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        toast.error('Could not attach file', { description: msg });
+        throw err;
+      }
+    },
+    [meeting?.id],
+  );
 
   // Create BlockNote editor for markdown parsing
   const editor = useCreateBlockNote({
-    initialContent: undefined
+    initialContent: undefined,
+    uploadFile,
+    resolveFileUrl: resolveNoteAttachmentUrl,
   });
 
   // Parse markdown to blocks when format is markdown
@@ -218,8 +244,59 @@ export const BlockNoteSummaryView = forwardRef<BlockNoteSummaryViewRef, BlockNot
         return '';
       }
     },
+    insertFileAttachment: async (file: File) => {
+      const activeEditor =
+        format === 'blocknote' ? blocknoteEditorRef.current : (editor as unknown as BlockNoteEditor);
+      if (!activeEditor) return;
+
+      const attachmentRef = await uploadFile(file);
+      const blockType = classifyBlockTypeForFile(file);
+      const doc = activeEditor.document;
+      const lastBlock = doc[doc.length - 1];
+      const newBlock = {
+        type: blockType,
+        props: {
+          url: attachmentRef,
+          name: file.name,
+          caption: '',
+        },
+      } as unknown as PartialBlock;
+
+      if (lastBlock) {
+        activeEditor.insertBlocks([newBlock], lastBlock, 'after');
+      } else {
+        activeEditor.replaceBlocks(doc, [newBlock]);
+      }
+      handleEditorChange(activeEditor.document as Block[]);
+    },
+    insertFolderLink: async () => {
+      const activeEditor =
+        format === 'blocknote' ? blocknoteEditorRef.current : (editor as unknown as BlockNoteEditor);
+      if (!activeEditor) return;
+
+      const picked = await pickNoteFolder();
+      if (!picked) return;
+
+      const doc = activeEditor.document;
+      const lastBlock = doc[doc.length - 1];
+      const folderBlock = {
+        type: 'file',
+        props: {
+          url: picked.attachmentRef,
+          name: `📁 ${picked.name}`,
+          caption: 'Local folder — click to open in file manager',
+        },
+      } as unknown as PartialBlock;
+
+      if (lastBlock) {
+        activeEditor.insertBlocks([folderBlock], lastBlock, 'after');
+      } else {
+        activeEditor.replaceBlocks(doc, [folderBlock]);
+      }
+      handleEditorChange(activeEditor.document as Block[]);
+    },
     isDirty
-  }), [handleSave, isDirty, editor, format, currentBlocks, data]);
+  }), [handleSave, isDirty, editor, format, currentBlocks, data, uploadFile, handleEditorChange]);
 
   // Render legacy format
   if (format === 'legacy') {
@@ -244,6 +321,10 @@ export const BlockNoteSummaryView = forwardRef<BlockNoteSummaryViewRef, BlockNot
         <div className="w-full">
           <Editor
             initialContent={data.summary_json}
+            meetingId={meeting?.id}
+            onEditorReady={(ed) => {
+              blocknoteEditorRef.current = ed;
+            }}
             onChange={(blocks) => {
               console.log('📝 Editor blocks changed:', blocks.length);
               handleEditorChange(blocks);
@@ -259,7 +340,27 @@ export const BlockNoteSummaryView = forwardRef<BlockNoteSummaryViewRef, BlockNot
   if (format === 'markdown') {
     console.log('🎨 Rendering MARKDOWN format (parsed to BlockNote)');
     return (
-      <div className="flex flex-col w-full">
+      <div
+        className="flex flex-col w-full"
+        onClick={(event) => {
+          const target = event.target as HTMLElement | null;
+          const filePreview = target?.closest('.bn-file-default-preview');
+          if (!filePreview) return;
+          const blockOuter = filePreview.closest('[data-id]') as HTMLElement | null;
+          const blockId = blockOuter?.getAttribute('data-id');
+          if (!blockId) return;
+          const block = editor.getBlock(blockId) as { type?: string; props?: { url?: string } } | undefined;
+          if (block?.type === 'file' && block.props?.url && isLocalAttachmentRef(block.props.url)) {
+            event.preventDefault();
+            event.stopPropagation();
+            void openNoteAttachment(block.props.url).catch((err) => {
+              toast.error('Could not open attachment', {
+                description: err instanceof Error ? err.message : String(err),
+              });
+            });
+          }
+        }}
+      >
         <div className="w-full">
           <BlockNoteView
             editor={editor}

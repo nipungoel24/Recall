@@ -670,6 +670,10 @@ pub fn run() {
             // Meeting Notes commands (Phase 5 Gate 6)
             api::api_get_meeting_notes,
             api::api_save_meeting_notes,
+            api::attachments::api_save_note_attachment,
+            api::attachments::api_read_note_attachment,
+            api::attachments::api_pick_note_folder,
+            api::attachments::api_open_note_attachment,
             api::api_save_transcript,
             api::open_meeting_folder,
             api::open_external_url,
