@@ -24,6 +24,7 @@ import { useContextDetail } from '@/components/Context/hooks';
 import { meetingCountLabel, meetingIdsOf } from '@/types/context';
 import { routes } from '@/lib/routes';
 import { contextService } from '@/services/contextService';
+import { parseAiActionError } from '@/lib/aiErrorUtils';
 
 export default function ContextDetailPageClient({ id }: { id: string }) {
   const router = useRouter();
@@ -83,8 +84,21 @@ export default function ContextDetailPageClient({ id }: { id: string }) {
       setRebuildOpen(false);
       await context.refresh();
     } catch (error) {
-      toast.error('Context memory rebuild failed', {
-        description: error instanceof Error ? error.message : String(error),
+      const parsed = parseAiActionError(error, 'Context memory rebuild failed');
+      if (parsed.showModelLibraryAction) {
+        setRebuildOpen(false);
+      }
+      toast.error(parsed.title, {
+        description: parsed.description,
+        duration: 6000,
+        ...(parsed.showModelLibraryAction
+          ? {
+              action: {
+                label: 'Open Models',
+                onClick: () => router.push('/settings?tab=models'),
+              },
+            }
+          : {}),
       });
     } finally {
       setIsRebuilding(false);

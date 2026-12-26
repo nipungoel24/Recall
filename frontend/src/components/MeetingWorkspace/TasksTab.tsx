@@ -1,10 +1,12 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { CheckSquare2, Loader2, MessageSquare, AlertCircle, Sparkles } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { meetingIntelligenceService } from '@/services/meetingIntelligenceService';
+import { parseAiActionError } from '@/lib/aiErrorUtils';
 import type { MeetingIntelligence, MeetingIntelligenceItem } from '@/types';
 
 export interface TasksTabProps {
@@ -26,6 +28,8 @@ export function TasksTab({
   const [isLoading, setIsLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsModelSetup, setNeedsModelSetup] = useState(false);
+  const router = useRouter();
 
   const loadTasks = useCallback(async () => {
     setIsLoading(true);
@@ -65,8 +69,12 @@ export function TasksTab({
       setTasks(generated.actions);
     } catch (err) {
       console.error('Failed to generate intelligence:', err);
+      const parsed = parseAiActionError(err, 'Intelligence generation failed');
+      setNeedsModelSetup(parsed.showModelLibraryAction);
       setError(
-        'Intelligence generation could not be completed. Your existing recordings and transcripts are safe. You can retry generation or inspect the transcript directly.'
+        parsed.showModelLibraryAction
+          ? parsed.description
+          : 'Intelligence generation could not be completed. Your existing recordings and transcripts are safe. You can retry generation or inspect the transcript directly.'
       );
     } finally {
       setIsGenerating(false);
@@ -98,8 +106,13 @@ export function TasksTab({
           </div>
           <h2 className="text-base font-semibold text-foreground">Tasks Unavailable</h2>
           <p className="text-sm text-muted-foreground">{error}</p>
-          <div className="pt-2">
-            <Button type="button" onClick={loadTasks}>
+          <div className="pt-2 flex items-center justify-center gap-2">
+            {needsModelSetup && (
+              <Button type="button" onClick={() => router.push('/settings?tab=models')}>
+                Open Model Library
+              </Button>
+            )}
+            <Button type="button" variant={needsModelSetup ? 'outline' : 'default'} onClick={loadTasks}>
               Retry
             </Button>
           </div>

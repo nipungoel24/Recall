@@ -1,6 +1,7 @@
 'use client';
 
 import { AlertCircle, Clipboard, Download, Loader2, Sparkles } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import type { DailyBriefState } from '@/types/daily';
 import { Button } from '@/components/ui/button';
@@ -28,6 +29,7 @@ export function DailyBriefSection({
   onOpenMeeting,
   dateKey,
 }: DailyBriefSectionProps) {
+  const router = useRouter();
   const isBusy = brief.status === 'generating' || brief.status === 'loading';
   const exportMarkdown = brief.markdown
     ? buildDailyBriefMarkdownExport(dateKey, brief.markdown, brief.sources)
@@ -102,7 +104,12 @@ export function DailyBriefSection({
               <p className="text-sm text-destructive mt-0.5 break-words">{brief.error}</p>
             </div>
           </div>
-          <div className="mt-3">
+          <div className="mt-3 flex items-center gap-2">
+            {brief.error && /settings\s*→\s*models|settings\s*→\s*summary|download/i.test(brief.error) && (
+              <Button size="sm" onClick={() => router.push('/settings?tab=models')}>
+                Open Model Library
+              </Button>
+            )}
             <Button size="sm" variant="outline" onClick={onGenerate}>
               Retry
             </Button>

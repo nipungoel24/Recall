@@ -36,9 +36,12 @@ export function usePlatform(): Platform {
 
   useEffect(() => {
     async function detectPlatform() {
-      // Check if Tauri is available
-      if (typeof window === 'undefined' || !window.__TAURI_INTERNALS__) {
-        // Not in Tauri environment, use user agent
+      // Only invoke @tauri-apps/plugin-os when the plugin is actually registered in Rust
+      if (
+        typeof window === 'undefined' ||
+        !window.__TAURI_INTERNALS__ ||
+        !('__TAURI_OS_PLUGIN_INTERNALS__' in window)
+      ) {
         setCurrentPlatform(detectPlatformFromUserAgent());
         return;
       }

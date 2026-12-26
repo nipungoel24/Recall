@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   FileText,
   CheckSquare2,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { meetingIntelligenceService } from '@/services/meetingIntelligenceService';
+import { parseAiActionError } from '@/lib/aiErrorUtils';
 import type {
   MeetingIntelligence,
   MeetingIntelligenceItem,
@@ -43,6 +45,8 @@ export function OverviewTab({
   const [isLoading, setIsLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsModelSetup, setNeedsModelSetup] = useState(false);
+  const router = useRouter();
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -69,6 +73,7 @@ export function OverviewTab({
   const handleGenerate = useCallback(async () => {
     setIsGenerating(true);
     setError(null);
+    setNeedsModelSetup(false);
     try {
       const generated = await meetingIntelligenceService.generateMeetingIntelligence(meeting.id);
       setIntelligence({
@@ -90,8 +95,12 @@ export function OverviewTab({
       setItems(allItems);
     } catch (err) {
       console.error('Failed to generate intelligence:', err);
+      const parsed = parseAiActionError(err, 'Intelligence generation failed');
+      setNeedsModelSetup(parsed.showModelLibraryAction);
       setError(
-        'Intelligence generation could not be completed. Your existing recordings and transcripts are safe. You can retry generation or inspect the transcript directly.'
+        parsed.showModelLibraryAction
+          ? parsed.description
+          : 'Intelligence generation could not be completed. Your existing recordings and transcripts are safe. You can retry generation or inspect the transcript directly.'
       );
     } finally {
       setIsGenerating(false);
@@ -154,7 +163,16 @@ export function OverviewTab({
           </div>
           <h3 className="text-base font-semibold text-foreground">Intelligence Unavailable</h3>
           <p className="text-sm text-muted-foreground">{error}</p>
-          <div className="pt-2">
+          <div className="pt-2 flex items-center justify-center gap-2">
+            {needsModelSetup && (
+              <button
+                type="button"
+                onClick={() => router.push('/settings?tab=models')}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Open Model Library
+              </button>
+            )}
             <button
               type="button"
               onClick={loadData}

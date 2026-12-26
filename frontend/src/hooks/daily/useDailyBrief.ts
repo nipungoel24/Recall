@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { parseAiActionError } from '@/lib/aiErrorUtils';
 import type { Transcript } from '@/types';
 import type { DailyBriefState, DailyBriefStatusResponse, DailyMeeting } from '@/types/daily';
 import {
@@ -130,8 +131,9 @@ export function useDailyBrief({ dateKey, meetings }: UseDailyBriefOptions): UseD
       }
 
       if (status !== 'completed') {
-        const message = result.error || 'Daily brief generation failed.';
-        setBrief({ status: 'error', markdown: null, sources: [], error: message });
+        const rawMessage = result.error || 'Daily brief generation failed.';
+        const parsed = parseAiActionError(rawMessage, 'Daily brief generation failed');
+        setBrief({ status: 'error', markdown: null, sources: [], error: parsed.description });
         return;
       }
 
@@ -272,11 +274,12 @@ export function useDailyBrief({ dateKey, meetings }: UseDailyBriefOptions): UseD
         return;
       }
       console.error('Daily brief generation failed:', error);
+      const parsed = parseAiActionError(error, 'Daily brief generation failed.');
       setBrief({
         status: 'error',
         markdown: null,
         sources: [],
-        error: formatErrorMessage(error, 'Daily brief generation failed.'),
+        error: parsed.description,
       });
     }
   }, [stopPolling, pollStatus, finishFromStatus, generateViaLegacyPipeline]);

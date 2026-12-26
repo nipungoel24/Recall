@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { Transcript, Summary } from '@/types';
 import { ModelConfig } from '@/components/ModelSettingsModal';
 import { CurrentMeeting, useSidebar } from '@/components/Sidebar/SidebarProvider';
@@ -6,6 +7,7 @@ import { invoke as invokeTauri } from '@tauri-apps/api/core';
 import { toast } from 'sonner';
 import { isOllamaNotInstalledError } from '@/lib/utils';
 import { BuiltInModelInfo } from '@/lib/builtin-ai';
+import { parseAiActionError } from '@/lib/aiErrorUtils';
 import {
   detectAndCacheSummaryLanguage,
   readMeetingSummaryLanguage,
@@ -77,6 +79,7 @@ export function useSummaryGeneration({
 }: UseSummaryGenerationProps) {
   const [summaryStatus, setSummaryStatus] = useState<SummaryStatus>('idle');
   const [summaryError, setSummaryError] = useState<string | null>(null);
+  const router = useRouter();
 
   const { startSummaryPolling, stopSummaryPolling } = useSidebar();
 
@@ -183,6 +186,10 @@ export function useSummaryGeneration({
         if (pollingResult.status === 'error' || pollingResult.status === 'failed') {
           console.error('Backend returned error:', pollingResult.error);
           const errorMessage = pollingResult.error || `Summary ${isRegeneration ? 'regeneration' : 'generation'} failed`;
+          const parsed = parseAiActionError(
+            errorMessage,
+            `Failed to ${isRegeneration ? 'regenerate' : 'generate'} summary`,
+          );
 
           // If this was a regeneration, try to restore previous summary from database
           if (isRegeneration) {
@@ -197,9 +204,17 @@ export function useSummaryGeneration({
                 setSummaryStatus('completed');
                 setSummaryError(null);
 
-                // Show error toast with restoration message
-                toast.error(`Failed to regenerate summary`, {
-                  description: `${errorMessage}. Your previous summary has been restored.`,
+                toast.error(parsed.title, {
+                  description: `${parsed.description} Your previous summary was kept.`,
+                  duration: 6000,
+                  ...(parsed.showModelLibraryAction
+                    ? {
+                        action: {
+                          label: 'Open Models',
+                          onClick: () => router.push('/settings?tab=models'),
+                        },
+                      }
+                    : {}),
                 });
 
                 return;
@@ -210,23 +225,24 @@ export function useSummaryGeneration({
           }
 
           // Continue with normal error handling if not regeneration or reload failed
-          setSummaryError(errorMessage);
+          setSummaryError(parsed.description);
           setSummaryStatus('error');
 
-          // Check if this is a "model is required" error
-          const isModelRequiredError = errorMessage.includes('model is required') ||
-            errorMessage.includes('"model":"required"') ||
-            errorMessage.toLowerCase().includes('model') && errorMessage.toLowerCase().includes('required');
-
-          // Show error toast
-          toast.error(`Failed to ${isRegeneration ? 'regenerate' : 'generate'} summary`, {
-            description: errorMessage.includes('Connection refused')
-              ? 'Could not connect to LLM service. Please ensure Ollama or your configured LLM provider is running.'
-              : errorMessage,
+          toast.error(parsed.title, {
+            description: parsed.description,
+            duration: 6000,
+            ...(parsed.showModelLibraryAction
+              ? {
+                  action: {
+                    label: 'Open Models',
+                    onClick: () => router.push('/settings?tab=models'),
+                  },
+                }
+              : {}),
           });
 
-          // Auto-open model settings modal if model is missing
-          if (isModelRequiredError && onOpenModelSettings) {
+          // Auto-open model settings modal if model is missing and caller provides one
+          if (parsed.kind === 'missing_model' && onOpenModelSettings) {
             console.log('🔧 Model required error detected, opening model settings...');
             onOpenModelSettings();
           }
