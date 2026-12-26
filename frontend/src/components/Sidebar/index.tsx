@@ -163,6 +163,7 @@ const Sidebar: React.FC = () => {
         {/* ── Header: identity, search, collapse ───────────────────────── */}
         <header
           data-slot="sidebar-header"
+          data-tauri-drag-region
           className={cn(
             'flex flex-shrink-0 flex-col gap-2.5',
             isCollapsed ? 'items-center px-2 pt-3 pb-2' : 'px-3 pt-3 pb-2',
@@ -171,7 +172,10 @@ const Sidebar: React.FC = () => {
           {/* Row 1: identity and the collapse control. Row 2: search. Keeping
               search on its own row gives the field the panel's full width —
               sharing one row with the wordmark left it unusably narrow. */}
-          <div className={cn('flex gap-1', isCollapsed ? 'flex-col items-center' : 'items-center')}>
+          <div
+            data-tauri-drag-region
+            className={cn('flex gap-1', isCollapsed ? 'flex-col items-center' : 'items-center')}
+          >
             <Logo isCollapsed={isCollapsed} />
 
             <div

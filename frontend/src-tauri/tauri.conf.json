@@ -19,8 +19,8 @@
                 "minHeight": 640,
                 "resizable": true,
                 "fullscreen": false,
-                "theme": "Light",
-                "decorations": true
+                "decorations": false,
+                "shadow": true
             }
         ],
         "macOSPrivateApi": true,
@@ -50,6 +50,12 @@
                         "core:menu:default",
                         "core:tray:default",
                         "core:window:allow-set-title",
+                        "core:window:allow-set-theme",
+                        "core:window:allow-minimize",
+                        "core:window:allow-toggle-maximize",
+                        "core:window:allow-close",
+                        "core:window:allow-start-dragging",
+                        "core:window:allow-is-maximized",
                         "store:default",
                         "notification:default",
                         "notification:allow-is-permission-granted"

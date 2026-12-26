@@ -24,6 +24,7 @@ import { ImportAudioDialog, ImportDropOverlay } from '@/components/ImportAudio'
 import { ImportDialogProvider } from '@/contexts/ImportDialogContext'
 import { isAudioExtension, getAudioFormatsDisplayList } from '@/constants/audioFormats'
 import { ThemeProvider, useTheme } from '@/contexts/ThemeContext'
+import { WindowTitleBar } from '@/components/WindowTitleBar'
 
 function ThemedToaster() {
   const { resolvedTheme } = useTheme()
@@ -276,9 +277,14 @@ export default function RootLayout({
 
                               {/* Show onboarding or main app once status resolves */}
                               {!onboardingChecked ? (
-                                <div className="flex h-dvh items-center justify-center bg-background" />
+                                <div className="flex h-dvh items-center justify-center bg-background">
+                                  <WindowTitleBar floating />
+                                </div>
                               ) : showOnboarding ? (
-                                <OnboardingFlow onComplete={handleOnboardingComplete} />
+                                <>
+                                  <WindowTitleBar floating />
+                                  <OnboardingFlow onComplete={handleOnboardingComplete} />
+                                </>
                               ) : (
                                 <div className="flex h-dvh overflow-hidden">
                                   {/* The application shell owns the viewport. h-dvh bounds the

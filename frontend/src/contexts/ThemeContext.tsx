@@ -33,6 +33,11 @@ function applyTheme(resolved: 'light' | 'dark') {
   root.classList.remove('light', 'dark')
   root.classList.add(resolved)
   root.style.colorScheme = resolved
+  if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+    import('@tauri-apps/api/window')
+      .then(({ getCurrentWindow }) => getCurrentWindow().setTheme(resolved))
+      .catch(() => {})
+  }
 }
 
 function readDomTheme(): 'light' | 'dark' {

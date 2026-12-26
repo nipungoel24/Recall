@@ -3,6 +3,7 @@
 import React from 'react';
 import { useSidebar } from '@/components/Sidebar/SidebarProvider';
 import { sidebarWidth } from '@/lib/sidebar-layout';
+import { WindowTitleBar } from '@/components/WindowTitleBar';
 
 interface MainContentProps {
   children: React.ReactNode;
@@ -39,7 +40,8 @@ const MainContent: React.FC<MainContentProps> = ({ children }) => {
       // from the sidebar panel it is clearing.
       style={{ marginLeft: sidebarWidth(isCollapsed) }}
     >
-      <div className="flex min-h-0 flex-1 flex-col px-8 py-6">
+      <WindowTitleBar />
+      <div className="flex min-h-0 flex-1 flex-col px-8 py-6 pt-2">
         <div
           data-slot="page-scroll"
           className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
