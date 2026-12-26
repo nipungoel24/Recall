@@ -45,12 +45,15 @@ export function OverviewTab({
   const [isLoading, setIsLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [failedAction, setFailedAction] = useState<'load' | 'generate' | null>(null);
   const [needsModelSetup, setNeedsModelSetup] = useState(false);
   const router = useRouter();
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    setFailedAction(null);
+    setNeedsModelSetup(false);
     try {
       const [intel, intelItems] = await Promise.all([
         meetingIntelligenceService.getMeetingIntelligence(meeting.id),
@@ -60,6 +63,7 @@ export function OverviewTab({
       setItems(intelItems);
     } catch (err) {
       console.error('Failed to load meeting intelligence:', err);
+      setFailedAction('load');
       setError('Unable to load meeting intelligence. Your meeting data remains completely safe.');
     } finally {
       setIsLoading(false);
@@ -73,6 +77,7 @@ export function OverviewTab({
   const handleGenerate = useCallback(async () => {
     setIsGenerating(true);
     setError(null);
+    setFailedAction(null);
     setNeedsModelSetup(false);
     try {
       const generated = await meetingIntelligenceService.generateMeetingIntelligence(meeting.id);
@@ -96,11 +101,12 @@ export function OverviewTab({
     } catch (err) {
       console.error('Failed to generate intelligence:', err);
       const parsed = parseAiActionError(err, 'Intelligence generation failed');
+      setFailedAction('generate');
       setNeedsModelSetup(parsed.showModelLibraryAction);
       setError(
         parsed.showModelLibraryAction
           ? parsed.description
-          : 'Intelligence generation could not be completed. Your existing recordings and transcripts are safe. You can retry generation or inspect the transcript directly.'
+          : `${parsed.description} Your recordings and transcripts are safe.`
       );
     } finally {
       setIsGenerating(false);
@@ -175,10 +181,18 @@ export function OverviewTab({
             )}
             <button
               type="button"
-              onClick={loadData}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={failedAction === 'generate' ? handleGenerate : loadData}
+              disabled={isGenerating}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              Retry
+              {isGenerating ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+                  <span>Retrying...</span>
+                </>
+              ) : (
+                'Retry'
+              )}
             </button>
           </div>
         </div>

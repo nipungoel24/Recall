@@ -28,12 +28,15 @@ export function TasksTab({
   const [isLoading, setIsLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [failedAction, setFailedAction] = useState<'load' | 'generate' | null>(null);
   const [needsModelSetup, setNeedsModelSetup] = useState(false);
   const router = useRouter();
 
   const loadTasks = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    setFailedAction(null);
+    setNeedsModelSetup(false);
     try {
       const [intel, items] = await Promise.all([
         meetingIntelligenceService.getMeetingIntelligence(meeting.id),
@@ -43,6 +46,7 @@ export function TasksTab({
       setTasks(items.filter((item) => item.kind === 'action'));
     } catch (err) {
       console.error('Failed to load meeting tasks:', err);
+      setFailedAction('load');
       setError('Failed to load tasks for this meeting.');
     } finally {
       setIsLoading(false);
@@ -56,6 +60,8 @@ export function TasksTab({
   const handleGenerate = useCallback(async () => {
     setIsGenerating(true);
     setError(null);
+    setFailedAction(null);
+    setNeedsModelSetup(false);
     try {
       const generated = await meetingIntelligenceService.generateMeetingIntelligence(meeting.id);
       setIntelligence({
@@ -70,11 +76,12 @@ export function TasksTab({
     } catch (err) {
       console.error('Failed to generate intelligence:', err);
       const parsed = parseAiActionError(err, 'Intelligence generation failed');
+      setFailedAction('generate');
       setNeedsModelSetup(parsed.showModelLibraryAction);
       setError(
         parsed.showModelLibraryAction
           ? parsed.description
-          : 'Intelligence generation could not be completed. Your existing recordings and transcripts are safe. You can retry generation or inspect the transcript directly.'
+          : `${parsed.description} Your recordings and transcripts are safe.`
       );
     } finally {
       setIsGenerating(false);
@@ -112,8 +119,20 @@ export function TasksTab({
                 Open Model Library
               </Button>
             )}
-            <Button type="button" variant={needsModelSetup ? 'outline' : 'default'} onClick={loadTasks}>
-              Retry
+            <Button
+              type="button"
+              variant={needsModelSetup ? 'outline' : 'default'}
+              onClick={failedAction === 'generate' ? handleGenerate : loadTasks}
+              disabled={isGenerating}
+            >
+              {isGenerating ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin motion-reduce:animate-none" />
+                  Retrying...
+                </>
+              ) : (
+                'Retry'
+              )}
             </Button>
           </div>
         </div>

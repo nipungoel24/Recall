@@ -743,7 +743,13 @@ impl SummaryService {
 /// Structured intelligence output schema
 #[derive(Debug, Serialize, Deserialize)]
 pub struct StructuredIntelligence {
-    #[serde(rename = "abstract", default)]
+    #[serde(
+        rename = "abstract",
+        alias = "summary",
+        alias = "abstract_text",
+        alias = "executive_summary",
+        default
+    )]
     pub abstract_text: String,
     #[serde(default)]
     pub topics: Vec<IntelligenceItem>,
@@ -757,6 +763,76 @@ pub struct StructuredIntelligence {
     pub facts: Vec<IntelligenceItem>,
     #[serde(default)]
     pub follow_ups: Vec<IntelligenceItem>,
+}
+
+const KNOWN_INTELLIGENCE_KEYS: &[&str] = &[
+    "abstract",
+    "summary",
+    "abstract_text",
+    "executive_summary",
+    "topics",
+    "decisions",
+    "actions",
+    "questions",
+    "facts",
+    "follow_ups",
+];
+
+/// Parse raw model output into `StructuredIntelligence`, requiring at least one
+/// recognized schema key so unrelated JSON objects still fail loudly.
+pub(crate) fn parse_structured_intelligence_output(
+    raw: &str,
+) -> Result<StructuredIntelligence, String> {
+    let value: serde_json::Value = crate::summary::intelligence_validation::parse_json_output(raw)?;
+    let obj = value
+        .as_object()
+        .ok_or_else(|| "invalid JSON in model output: expected an object".to_string())?;
+    let has_known_key = KNOWN_INTELLIGENCE_KEYS.iter().any(|k| obj.contains_key(*k));
+    if !has_known_key {
+        return Err(
+            "Model response did not match the expected meeting intelligence schema".to_string(),
+        );
+    }
+    serde_json::from_value(value)
+        .map_err(|e| format!("invalid meeting intelligence JSON in model output: {}", e))
+}
+
+/// Ensure a non-empty, non-fabricating abstract after validation when a local
+/// model returns valid schema JSON with an empty abstract on a brief/sparse
+/// transcript.
+pub(crate) fn ensure_non_empty_abstract(intelligence: &mut StructuredIntelligence) {
+    if !intelligence.abstract_text.trim().is_empty() {
+        intelligence.abstract_text = intelligence.abstract_text.trim().to_string();
+        return;
+    }
+
+    let mut parts: Vec<String> = Vec::new();
+    let counts = [
+        (intelligence.topics.len(), "topic", "topics"),
+        (intelligence.decisions.len(), "decision", "decisions"),
+        (intelligence.actions.len(), "action item", "action items"),
+        (intelligence.questions.len(), "question", "questions"),
+        (intelligence.facts.len(), "fact", "facts"),
+        (intelligence.follow_ups.len(), "follow-up", "follow-ups"),
+    ];
+    for (count, singular, plural) in counts {
+        if count > 0 {
+            parts.push(format!(
+                "{} {}",
+                count,
+                if count == 1 { singular } else { plural }
+            ));
+        }
+    }
+
+    if parts.is_empty() {
+        intelligence.abstract_text = "This recording contains brief or fragmented speech with no clear topics, decisions, or action items identified.".to_string();
+    } else {
+        intelligence.abstract_text = format!(
+            "Extracted {} from the meeting transcript.",
+            parts.join(", ")
+        );
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -930,6 +1006,7 @@ RULES:
 11. Facts are verifiable statements made during the meeting.
 12. Follow-ups are items requiring future action or investigation.
 13. Topics are the main themes discussed.
+14. "abstract" MUST always be a concise non-empty string (1-3 sentences). Even if the transcript is brief, casual, or fragmented, briefly describe what was captured without inventing details.
 
 TRANSCRIPT (each line begins with a citable reference label):
 
@@ -962,19 +1039,23 @@ TRANSCRIPT (each line begins with a citable reference label):
 
     // Parse and validate the structured output.
     //
-    // Tolerant of ```json fences and surrounding prose, matching the
-    // context-extraction path. A missing optional key no longer fails the whole
-    // generation, but genuinely malformed output is still a reported error --
-    // it is never treated as a successful empty result.
-    let intelligence: StructuredIntelligence =
-        crate::summary::intelligence_validation::parse_json_output(&result)?;
-
-    if intelligence.abstract_text.trim().is_empty() {
-        return Err("Intelligence generation produced no summary text".to_string());
-    }
+    // Tolerant of ```json fences, surrounding prose, and common summary key
+    // aliases. Unrelated or genuinely malformed output still fails loudly,
+    // while valid schema JSON with an empty abstract (e.g. a brief or
+    // fragmented test recording) gets a factual, non-fabricating fallback so
+    // Overview and Tasks render cleanly instead of crashing.
+    let intelligence: StructuredIntelligence = parse_structured_intelligence_output(&result)?;
 
     // Resolve evidence references and validate every model-supplied field.
-    let validated_intelligence = resolve_and_validate_intelligence(&evidence, intelligence);
+    let mut validated_intelligence = resolve_and_validate_intelligence(&evidence, intelligence);
+    if validated_intelligence.abstract_text.trim().is_empty() {
+        warn!(
+            "Meeting intelligence for {} returned valid schema JSON ({} chars) with an empty abstract; applying factual fallback",
+            meeting_id,
+            result.len()
+        );
+    }
+    ensure_non_empty_abstract(&mut validated_intelligence);
 
     // Persist the intelligence.
     //
@@ -1658,5 +1739,41 @@ mod tests {
     fn test_extract_cached_english_from_malformed_json_errors() {
         let raw = r#"{ not valid json"#;
         assert!(extract_cached_english_markdown(raw, &sample_cache_source(), Some("de")).is_err());
+    }
+
+    #[test]
+    fn test_parse_structured_intelligence_empty_abstract_fallback() {
+        let raw = r#"{"abstract": "", "topics": [], "decisions": [], "actions": [], "questions": [], "facts": [], "follow_ups": []}"#;
+        let mut parsed =
+            parse_structured_intelligence_output(raw).expect("valid schema JSON must parse");
+        ensure_non_empty_abstract(&mut parsed);
+        assert!(parsed.abstract_text.contains("brief or fragmented"));
+    }
+
+    #[test]
+    fn test_parse_structured_intelligence_empty_abstract_with_items() {
+        let raw = r#"{"abstract": "   ", "actions": [{"text": "Send deck", "confidence": 0.9}]}"#;
+        let mut parsed =
+            parse_structured_intelligence_output(raw).expect("valid schema JSON must parse");
+        ensure_non_empty_abstract(&mut parsed);
+        assert_eq!(parsed.actions.len(), 1);
+        assert!(parsed.abstract_text.contains("1 action item"));
+    }
+
+    #[test]
+    fn test_parse_structured_intelligence_accepts_summary_alias() {
+        let raw = r#"```json
+{"summary": "Quick check-in on release timeline.", "topics": []}
+```"#;
+        let mut parsed =
+            parse_structured_intelligence_output(raw).expect("summary alias must parse");
+        ensure_non_empty_abstract(&mut parsed);
+        assert_eq!(parsed.abstract_text, "Quick check-in on release timeline.");
+    }
+
+    #[test]
+    fn test_parse_structured_intelligence_rejects_unrelated_json() {
+        assert!(parse_structured_intelligence_output("{}").is_err());
+        assert!(parse_structured_intelligence_output(r#"{"foo": "bar"}"#).is_err());
     }
 }
