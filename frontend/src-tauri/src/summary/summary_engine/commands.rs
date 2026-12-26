@@ -6,7 +6,47 @@ use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use tokio::sync::Mutex;
 
-use super::model_manager::{DownloadProgress, ModelInfo, ModelManager};
+use super::model_manager::{DownloadProgress, ModelInfo, ModelManager, ModelStatus};
+use super::models::get_smallest_model;
+
+#[derive(Debug, Clone, serde::Serialize, PartialEq, Eq)]
+pub struct EnsureDefaultModelResult {
+    /// One of `"available"`, `"downloading"`, or `"started"`.
+    pub status: String,
+    /// Model name that is already available, already downloading, or just started.
+    pub model: String,
+}
+
+/// Decide what `builtin_ai_ensure_default_model` should do based on current
+/// model statuses. Pure helper so the priority/fallback policy is unit-tested.
+pub(crate) fn decide_default_model_action(models: &[ModelInfo]) -> EnsureDefaultModelResult {
+    if let Some(available) = models
+        .iter()
+        .filter(|m| matches!(m.status, ModelStatus::Available))
+        .max_by_key(|m| summary_model_priority(&m.name))
+    {
+        return EnsureDefaultModelResult {
+            status: "available".to_string(),
+            model: available.name.clone(),
+        };
+    }
+
+    if let Some(downloading) = models
+        .iter()
+        .find(|m| matches!(m.status, ModelStatus::Downloading { .. }))
+    {
+        return EnsureDefaultModelResult {
+            status: "downloading".to_string(),
+            model: downloading.name.clone(),
+        };
+    }
+
+    let smallest = get_smallest_model();
+    EnsureDefaultModelResult {
+        status: "started".to_string(),
+        model: smallest.name,
+    }
+}
 
 const QWEN35_4B_RECOMMENDED_RAM_GB: u64 = 14;
 
@@ -359,6 +399,122 @@ pub async fn builtin_ai_get_available_summary_model<R: Runtime>(
     Ok(available)
 }
 
+/// Ensure at least one built-in summary model is installed.
+///
+/// - If any summary model is already available on disk, returns `"available"` with the
+///   highest-priority available model and does not start any download.
+/// - If any summary model is already downloading, returns `"downloading"` with that model.
+/// - Otherwise, starts downloading the smallest built-in model (`gemma3:1b`) in the
+///   background (emitting standard `builtin-ai-download-progress` events) and returns
+///   `"started"` immediately.
+#[tauri::command]
+pub async fn builtin_ai_ensure_default_model<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, ModelManagerState>,
+) -> Result<EnsureDefaultModelResult, String> {
+    let manager = {
+        {
+            let manager_lock = state.0.lock().await;
+            if manager_lock.is_none() {
+                drop(manager_lock);
+                init_model_manager(&app)
+                    .await
+                    .map_err(|e| format!("Failed to initialize model manager: {}", e))?;
+            }
+        }
+
+        let manager_lock = state.0.lock().await;
+        manager_lock
+            .as_ref()
+            .ok_or_else(|| "Model manager not initialized".to_string())?
+            .clone()
+    };
+
+    manager
+        .scan_models()
+        .await
+        .map_err(|e| format!("Failed to scan models: {}", e))?;
+
+    let all_models = manager.list_models().await;
+    let decision = decide_default_model_action(&all_models);
+
+    if decision.status != "started" {
+        log::info!(
+            "Skipping automatic fallback download (status={}, model={})",
+            decision.status,
+            decision.model
+        );
+        return Ok(decision);
+    }
+
+    let model_name = decision.model.clone();
+    log::info!(
+        "No built-in summary model installed; starting automatic background download of smallest model '{}'",
+        model_name
+    );
+
+    let app_bg = app.clone();
+    let manager_bg = manager.clone();
+    let model_bg = model_name.clone();
+    tokio::spawn(async move {
+        let app_progress = app_bg.clone();
+        let model_progress = model_bg.clone();
+        let progress_callback = Box::new(move |progress: DownloadProgress| {
+            let _ = app_progress.emit(
+                "builtin-ai-download-progress",
+                serde_json::json!({
+                    "model": model_progress,
+                    "progress": progress.percent,
+                    "downloaded_mb": progress.downloaded_mb,
+                    "total_mb": progress.total_mb,
+                    "speed_mbps": progress.speed_mbps,
+                    "status": "downloading"
+                }),
+            );
+        });
+
+        match manager_bg
+            .download_model_detailed(&model_bg, Some(progress_callback))
+            .await
+        {
+            Ok(_) => {
+                let _ = app_bg.emit(
+                    "builtin-ai-download-progress",
+                    serde_json::json!({
+                        "model": model_bg,
+                        "progress": 100,
+                        "downloaded_mb": 0,
+                        "total_mb": 0,
+                        "speed_mbps": 0,
+                        "status": "completed"
+                    }),
+                );
+            }
+            Err(e) => {
+                let error_msg = e.to_string();
+                if !error_msg.starts_with("CANCELLED:")
+                    && !error_msg.contains("Download already in progress")
+                {
+                    let _ = app_bg.emit(
+                        "builtin-ai-download-progress",
+                        serde_json::json!({
+                            "model": model_bg,
+                            "progress": 0,
+                            "downloaded_mb": 0,
+                            "total_mb": 0,
+                            "speed_mbps": 0,
+                            "status": "error",
+                            "error": error_msg
+                        }),
+                    );
+                }
+            }
+        }
+    });
+
+    Ok(decision)
+}
+
 // ============================================================================
 // Startup Initialization & Utility Commands
 // ============================================================================
@@ -430,5 +586,61 @@ mod tests {
         assert!(summary_model_priority("qwen3.5:4b") > summary_model_priority("qwen3.5:2b"));
         assert!(summary_model_priority("qwen3.5:2b") > summary_model_priority("gemma3:4b"));
         assert!(summary_model_priority("gemma3:4b") > summary_model_priority("gemma3:1b"));
+    }
+
+    fn fake_model(name: &str, status: ModelStatus, size_mb: u64) -> ModelInfo {
+        ModelInfo {
+            name: name.to_string(),
+            display_name: name.to_string(),
+            status,
+            path: std::path::PathBuf::new(),
+            size_mb,
+            context_size: 32768,
+            description: String::new(),
+            gguf_file: format!("{}.gguf", name),
+        }
+    }
+
+    #[test]
+    fn smallest_model_is_gemma3_1b() {
+        let smallest = get_smallest_model();
+        assert_eq!(smallest.name, "gemma3:1b");
+    }
+
+    #[test]
+    fn decide_default_model_starts_smallest_when_none_downloaded() {
+        let models = vec![
+            fake_model("qwen3.5:4b", ModelStatus::NotDownloaded, 2614),
+            fake_model("gemma3:1b", ModelStatus::NotDownloaded, 1019),
+        ];
+        let res = decide_default_model_action(&models);
+        assert_eq!(res.status, "started");
+        assert_eq!(res.model, "gemma3:1b");
+    }
+
+    #[test]
+    fn decide_default_model_respects_existing_available_model() {
+        let models = vec![
+            fake_model("qwen3.5:2b", ModelStatus::Available, 1221),
+            fake_model("gemma3:1b", ModelStatus::NotDownloaded, 1019),
+        ];
+        let res = decide_default_model_action(&models);
+        assert_eq!(res.status, "available");
+        assert_eq!(res.model, "qwen3.5:2b");
+    }
+
+    #[test]
+    fn decide_default_model_respects_in_progress_download() {
+        let models = vec![
+            fake_model(
+                "qwen3.5:4b",
+                ModelStatus::Downloading { progress: 42 },
+                2614,
+            ),
+            fake_model("gemma3:1b", ModelStatus::NotDownloaded, 1019),
+        ];
+        let res = decide_default_model_action(&models);
+        assert_eq!(res.status, "downloading");
+        assert_eq!(res.model, "qwen3.5:4b");
     }
 }

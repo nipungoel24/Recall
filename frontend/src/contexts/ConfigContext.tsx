@@ -5,7 +5,14 @@ import { TranscriptModelProps } from '@/components/TranscriptSettings';
 import { SelectedDevices } from '@/components/DeviceSelection';
 import { configService, ModelConfig } from '@/services/configService';
 import { invoke } from '@tauri-apps/api/core';
+import { toast } from 'sonner';
 import { BetaFeatures, BetaFeatureKey, loadBetaFeatures, saveBetaFeatures } from '@/types/betaFeatures';
+import {
+  BuiltInAIAPI,
+  clearAutoDownloadingModel,
+  isAutoDownloadDismissed,
+  markAutoDownloadingModel,
+} from '@/lib/builtin-ai';
 
 export interface OllamaModel {
   name: string;
@@ -176,6 +183,12 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
   const [isLoadingPreferences, setIsLoadingPreferences] = useState(false);
   const preferencesLoadedRef = useRef(false);
   const isLoadingRef = useRef(false);
+  const modelConfigRef = useRef<ModelConfig>(modelConfig);
+  const hasEnsuredBuiltinModelRef = useRef(false);
+
+  useEffect(() => {
+    modelConfigRef.current = modelConfig;
+  }, [modelConfig]);
 
   // Load Ollama models only when the configured provider actually uses
   // Ollama. Previously this ran unconditionally on mount (and re-ran per
@@ -356,6 +369,127 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
     let cleanup: (() => void) | undefined;
     setupListener().then(fn => cleanup = fn);
 
+    return () => {
+      cleanup?.();
+    };
+  }, []);
+
+  // Ensure a built-in summary model is available when using Built-in AI:
+  // - If another built-in model is already downloaded while the configured one
+  //   isn't, auto-switch to the available model.
+  // - If no built-in summary model is downloaded (and none is downloading),
+  //   automatically start downloading the smallest model (gemma3:1b) in the
+  //   background after onboarding is complete.
+  useEffect(() => {
+    if (!modelConfigLoaded || modelConfig.provider !== 'builtin-ai') {
+      return;
+    }
+    if (hasEnsuredBuiltinModelRef.current) {
+      return;
+    }
+    hasEnsuredBuiltinModelRef.current = true;
+
+    let cancelled = false;
+    const ensureBuiltinSummaryModel = async () => {
+      try {
+        const onboardingStatus = await invoke<{ completed?: boolean } | null>('get_onboarding_status').catch(() => null);
+        if (cancelled || !onboardingStatus?.completed) {
+          return;
+        }
+
+        const available = await BuiltInAIAPI.getAvailableModel();
+        if (cancelled) return;
+
+        if (available) {
+          const currentModel = modelConfigRef.current.model;
+          const currentReady = currentModel
+            ? await BuiltInAIAPI.isModelReady(currentModel, false).catch(() => false)
+            : false;
+          if (!cancelled && !currentReady && available !== currentModel) {
+            const nextConfig: ModelConfig = {
+              ...modelConfigRef.current,
+              provider: 'builtin-ai',
+              model: available,
+            };
+            setModelConfig(nextConfig);
+            await invoke('api_save_model_config', {
+              provider: nextConfig.provider,
+              model: nextConfig.model,
+              whisperModel: nextConfig.whisperModel,
+              apiKey: nextConfig.apiKey ?? null,
+              ollamaEndpoint: nextConfig.ollamaEndpoint ?? null,
+            }).catch((err: unknown) => console.warn('[ConfigContext] Failed to persist fallback built-in model:', err));
+          }
+          return;
+        }
+
+        if (isAutoDownloadDismissed()) {
+          return;
+        }
+
+        const result = await BuiltInAIAPI.ensureDefaultModel();
+        if (cancelled) return;
+
+        if (result.status === 'started') {
+          markAutoDownloadingModel(result.model);
+          toast.info('Downloading Gemma 3 1B (Fast) automatically', {
+            description: 'Needed for offline summaries & tasks (~1.0 GiB). You can choose another version anytime in Settings → Models.',
+            duration: 6000,
+          });
+        }
+      } catch (err) {
+        console.warn('[ConfigContext] Built-in AI auto-download check failed:', err);
+      }
+    };
+
+    ensureBuiltinSummaryModel();
+    return () => {
+      cancelled = true;
+    };
+  }, [modelConfigLoaded, modelConfig.provider]);
+
+  // When any built-in summary model finishes downloading, automatically
+  // activate it if the currently selected built-in model isn't on disk yet.
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    const setup = async () => {
+      const { listen } = await import('@tauri-apps/api/event');
+      return listen<{ model: string; status: string }>('builtin-ai-download-progress', async (event) => {
+        const { model, status } = event.payload;
+        if (status === 'cancelled' || status === 'error') {
+          clearAutoDownloadingModel(model);
+          return;
+        }
+        if (status !== 'completed' || !model) {
+          return;
+        }
+        clearAutoDownloadingModel(model);
+
+        const current = modelConfigRef.current;
+        if (current.provider !== 'builtin-ai') {
+          return;
+        }
+        const currentReady = current.model
+          ? await BuiltInAIAPI.isModelReady(current.model, true).catch(() => false)
+          : false;
+        if (!currentReady) {
+          const nextConfig: ModelConfig = {
+            ...current,
+            provider: 'builtin-ai',
+            model,
+          };
+          setModelConfig(nextConfig);
+          await invoke('api_save_model_config', {
+            provider: nextConfig.provider,
+            model: nextConfig.model,
+            whisperModel: nextConfig.whisperModel,
+            apiKey: nextConfig.apiKey ?? null,
+            ollamaEndpoint: nextConfig.ollamaEndpoint ?? null,
+          }).catch((err: unknown) => console.warn('[ConfigContext] Failed to save auto-activated built-in model:', err));
+        }
+      });
+    };
+    setup().then((fn) => { cleanup = fn; });
     return () => {
       cleanup?.();
     };

@@ -29,6 +29,7 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { cn, isOllamaNotInstalledError } from '@/lib/utils';
+import { BuiltInAIAPI, markAutoDownloadingModel } from '@/lib/builtin-ai';
 import { toast } from 'sonner';
 
 export interface ModelConfig {
@@ -631,6 +632,38 @@ export function ModelSettingsModal({
       }
     }
 
+    let resolvedModel = modelConfig.provider === 'custom-openai'
+      ? customOpenAIModel.trim()
+      : modelConfig.model;
+
+    // For Built-in AI: if the user saves without downloading any version yet,
+    // automatically start downloading the smallest model (gemma3:1b) so offline
+    // AI works out of the box without manual friction.
+    if (modelConfig.provider === 'builtin-ai') {
+      try {
+        const result = await BuiltInAIAPI.ensureDefaultModel();
+        if (result.status === 'started') {
+          markAutoDownloadingModel(result.model);
+          resolvedModel = result.model;
+          toast.info('Downloading Gemma 3 1B (Fast) automatically', {
+            description: 'Smallest offline model (~1.0 GiB) started in the background. You can pick another version anytime.',
+            duration: 6000,
+          });
+        } else if (result.status === 'downloading') {
+          resolvedModel = result.model;
+        } else if (result.status === 'available') {
+          const selectedReady = resolvedModel
+            ? await BuiltInAIAPI.isModelReady(resolvedModel, false).catch(() => false)
+            : false;
+          if (!selectedReady) {
+            resolvedModel = result.model;
+          }
+        }
+      } catch (err) {
+        console.warn('Built-in AI fallback check failed on save:', err);
+      }
+    }
+
     const updatedConfig = {
       ...modelConfig,
       apiKey: typeof apiKey === 'string' ? apiKey.trim() || null : null,
@@ -645,7 +678,7 @@ export function ModelSettingsModal({
       temperature: modelConfig.provider === 'custom-openai' && customTemperature ? parseFloat(customTemperature) : null,
       topP: modelConfig.provider === 'custom-openai' && customTopP ? parseFloat(customTopP) : null,
       // For custom-openai, use the customOpenAIModel as the model field
-      model: modelConfig.provider === 'custom-openai' ? customOpenAIModel.trim() : modelConfig.model,
+      model: resolvedModel,
     };
     setModelConfig(updatedConfig);
     console.log('ModelSettingsModal - handleSave - Updated ModelConfig:', updatedConfig);

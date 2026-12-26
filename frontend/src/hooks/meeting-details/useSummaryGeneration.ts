@@ -6,7 +6,7 @@ import { CurrentMeeting, useSidebar } from '@/components/Sidebar/SidebarProvider
 import { invoke as invokeTauri } from '@tauri-apps/api/core';
 import { toast } from 'sonner';
 import { isOllamaNotInstalledError } from '@/lib/utils';
-import { BuiltInModelInfo } from '@/lib/builtin-ai';
+import { BuiltInAIAPI, BuiltInModelInfo, markAutoDownloadingModel } from '@/lib/builtin-ai';
 import { parseAiActionError } from '@/lib/aiErrorUtils';
 import {
   detectAndCacheSummaryLanguage,
@@ -107,11 +107,13 @@ export function useSummaryGeneration({
     transcriptTexts,
     customPrompt = '',
     isRegeneration = false,
+    modelNameOverride,
   }: {
     transcriptText: string;
     transcriptTexts?: string[];
     customPrompt?: string;
     isRegeneration?: boolean;
+    modelNameOverride?: string;
   }) => {
     setSummaryStatus(isRegeneration ? 'regenerating' : 'processing');
     setSummaryError(null);
@@ -121,11 +123,12 @@ export function useSummaryGeneration({
         throw new Error('No transcript text available. Please add some text first.');
       }
 
+      const effectiveModelName = modelNameOverride || modelConfig.model;
       console.log('Processing transcript with template:', selectedTemplate);
 
       // Show toast notification for generation start
       toast.info(`${isRegeneration ? 'Regenerating' : 'Generating'} summary...`, {
-        description: `Using ${modelConfig.provider}/${modelConfig.model}`,
+        description: `Using ${modelConfig.provider}/${effectiveModelName}`,
         duration: 3000,
       });
 
@@ -139,7 +142,7 @@ export function useSummaryGeneration({
       const result = await invokeTauri('api_process_transcript', {
         text: transcriptText,
         model: modelConfig.provider,
-        modelName: modelConfig.model,
+        modelName: effectiveModelName,
         meetingId: meeting.id,
         chunkSize: 40000,
         overlap: 1000,
@@ -486,79 +489,52 @@ export function useSummaryGeneration({
     }
 
     // Check if built-in AI provider has models available
+    let builtinModelOverride: string | undefined;
     if (modelConfig.provider === 'builtin-ai') {
       try {
         const selectedModel = modelConfig.model;
 
-        if (!selectedModel) {
-          toast.error('No built-in AI model selected', {
-            description: 'Please select a model in settings',
-            duration: 5000,
-          });
-          if (onOpenModelSettings) {
-            onOpenModelSettings();
-          }
-          return;
-        }
-
         // Check model readiness with filesystem refresh
-        const isReady = await invokeTauri<boolean>('builtin_ai_is_model_ready', {
-          modelName: selectedModel,
-          refresh: true,
-        });
+        const isReady = selectedModel
+          ? await invokeTauri<boolean>('builtin_ai_is_model_ready', {
+              modelName: selectedModel,
+              refresh: true,
+            })
+          : false;
 
         if (!isReady) {
-          // Get detailed model status
-          const modelInfo = await invokeTauri<BuiltInModelInfo | null>('builtin_ai_get_model_info', {
-            modelName: selectedModel,
-          });
+          // If another built-in model is already downloaded, use it seamlessly.
+          // If none is downloaded yet, automatically start downloading the
+          // smallest built-in model (gemma3:1b) in the background.
+          const ensured = await BuiltInAIAPI.ensureDefaultModel();
 
-          if (modelInfo) {
-            const status = modelInfo.status;
-
-            if (status.type === 'downloading') {
-              toast.info('Model download in progress', {
-                description: `${selectedModel} is downloading (${status.progress}%). Please wait until download completes.`,
-                duration: 5000,
-              });
-              return;
-            }
-
-            if (status.type === 'not_downloaded') {
-              toast.error('Built-in AI model not downloaded', {
-                description: `${selectedModel} needs to be downloaded. Please download it in model settings.`,
-                duration: 7000,
-              });
-              if (onOpenModelSettings) {
-                onOpenModelSettings();
-              }
-              return;
-            }
-
-            if (status.type === 'corrupted' || status.type === 'error') {
-              const errorDesc = status.type === 'error'
-                ? status.Error || 'The model file has an error'
-                : 'The model file is corrupted';
-              toast.error('Built-in AI model not available', {
-                description: `${errorDesc}. Please check model settings.`,
-                duration: 7000,
-              });
-              if (onOpenModelSettings) {
-                onOpenModelSettings();
-              }
-              return;
-            }
+          if (ensured.status === 'available') {
+            builtinModelOverride = ensured.model;
+            invokeTauri('api_save_model_config', {
+              provider: 'builtin-ai',
+              model: ensured.model,
+              whisperModel: modelConfig.whisperModel,
+              apiKey: modelConfig.apiKey ?? null,
+              ollamaEndpoint: modelConfig.ollamaEndpoint ?? null,
+            }).catch(() => {});
+          } else if (ensured.status === 'downloading') {
+            const info = await invokeTauri<BuiltInModelInfo | null>('builtin_ai_get_model_info', {
+              modelName: ensured.model,
+            }).catch(() => null);
+            const pct = info?.status.type === 'downloading' ? ` (${info.status.progress}%)` : '';
+            toast.info('Model download in progress', {
+              description: `${ensured.model} is downloading${pct}. You can generate once the download completes.`,
+              duration: 5000,
+            });
+            return;
+          } else {
+            markAutoDownloadingModel(ensured.model);
+            toast.info('Downloading Gemma 3 1B (Fast) automatically', {
+              description: 'No offline summary model was installed yet (~1.0 GiB). You can wait for it or pick another version in AI Model settings.',
+              duration: 7000,
+            });
+            return;
           }
-
-          // Fallback if we couldn't get model info
-          toast.error('Built-in AI model not ready', {
-            description: 'Please ensure the model is downloaded in settings',
-            duration: 5000,
-          });
-          if (onOpenModelSettings) {
-            onOpenModelSettings();
-          }
-          return;
         }
 
         // Model is ready, continue to backend call
@@ -577,6 +553,7 @@ export function useSummaryGeneration({
     await processSummary({
       ...summaryPayload,
       customPrompt,
+      modelNameOverride: builtinModelOverride,
     });
   }, [meeting.id, fetchAllTranscripts, buildSummaryTranscriptPayload, processSummary, modelConfig, isModelConfigLoading, selectedTemplate]);
 

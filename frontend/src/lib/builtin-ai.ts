@@ -63,6 +63,64 @@ export function getStatusLabel(status: BuiltInModelStatus): string {
 // Tauri command wrappers for Built-in AI backend
 import { invoke } from '@tauri-apps/api/core';
 
+export const SMALLEST_BUILTIN_SUMMARY_MODEL = 'gemma3:1b';
+
+export interface EnsureDefaultModelResult {
+  status: 'available' | 'downloading' | 'started';
+  model: string;
+}
+
+const AUTO_DOWNLOAD_MODEL_KEY = 'recall_builtin_ai_auto_downloading_model';
+const AUTO_DOWNLOAD_DISMISSED_KEY = 'recall_builtin_ai_auto_download_dismissed';
+
+export function getAutoDownloadingModel(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.sessionStorage.getItem(AUTO_DOWNLOAD_MODEL_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function markAutoDownloadingModel(modelName: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(AUTO_DOWNLOAD_MODEL_KEY, modelName);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearAutoDownloadingModel(modelName?: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const current = window.sessionStorage.getItem(AUTO_DOWNLOAD_MODEL_KEY);
+    if (!modelName || current === modelName) {
+      window.sessionStorage.removeItem(AUTO_DOWNLOAD_MODEL_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function markAutoDownloadDismissed(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(AUTO_DOWNLOAD_DISMISSED_KEY, '1');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function isAutoDownloadDismissed(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(AUTO_DOWNLOAD_DISMISSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export class BuiltInAIAPI {
   static async listModels(): Promise<BuiltInModelInfo[]> {
     return await invoke('builtin_ai_list_models');
@@ -80,6 +138,10 @@ export class BuiltInAIAPI {
     return await invoke('builtin_ai_get_available_summary_model');
   }
 
+  static async ensureDefaultModel(): Promise<EnsureDefaultModelResult> {
+    return await invoke('builtin_ai_ensure_default_model');
+  }
+
   static async downloadModel(modelName: string): Promise<void> {
     await invoke('builtin_ai_download_model', { modelName });
   }
@@ -88,7 +150,7 @@ export class BuiltInAIAPI {
     await invoke('builtin_ai_cancel_download', { modelName });
   }
 
-    static async deleteModel(modelName: string): Promise<void> {
-      await invoke('builtin_ai_delete_model', { modelName });
-    }
+  static async deleteModel(modelName: string): Promise<void> {
+    await invoke('builtin_ai_delete_model', { modelName });
   }
+}

@@ -231,6 +231,15 @@ pub fn get_default_model() -> ModelDef {
         .expect("At least one model must be defined")
 }
 
+/// Get the smallest available built-in model by file size (used as automatic
+/// fallback when the user hasn't downloaded any summary model yet).
+pub fn get_smallest_model() -> ModelDef {
+    get_available_models()
+        .into_iter()
+        .min_by_key(|m| m.size_mb)
+        .expect("At least one model must be defined")
+}
+
 /// Resolve model name to full file path in the models directory
 pub fn get_model_path(app_data_dir: &PathBuf, model_name: &str) -> Result<PathBuf> {
     let model =

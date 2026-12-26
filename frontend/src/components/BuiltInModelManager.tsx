@@ -9,6 +9,12 @@ import { cn } from '@/lib/utils';
 import { Download, RefreshCw, BadgeAlert, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatSummaryModelSizeLabelFromMb } from '@/lib/onboarding-summary-model';
+import {
+  SMALLEST_BUILTIN_SUMMARY_MODEL,
+  clearAutoDownloadingModel,
+  getAutoDownloadingModel,
+  markAutoDownloadDismissed,
+} from '@/lib/builtin-ai';
 
 interface ModelInfo {
   name: string;
@@ -128,6 +134,7 @@ export function BuiltInModelManager({
 
         // Handle completed status
         if (status === 'completed') {
+          clearAutoDownloadingModel(model);
           inFlightDownloadsRef.current.delete(model);
           setDownloadingModels((prev) => {
             const newSet = new Set(prev);
@@ -143,6 +150,8 @@ export function BuiltInModelManager({
             const { [model]: _, ...rest } = prev;
             return rest;
           });
+          // Auto-select newly downloaded model so it is immediately ready to use
+          onModelSelect(model);
           // Refresh models list
           fetchModels();
           toast.success(`Model ${model} downloaded successfully`);
@@ -223,6 +232,16 @@ export function BuiltInModelManager({
       return;
     }
 
+    // If the smallest fallback model was auto-downloading and the user explicitly
+    // picks another version, cancel the auto-download so bandwidth isn't split.
+    const autoModel = getAutoDownloadingModel();
+    if (autoModel && autoModel !== modelName) {
+      clearAutoDownloadingModel(autoModel);
+      invoke('builtin_ai_cancel_download', { modelName: autoModel }).catch(() => {});
+    }
+
+    onModelSelect(modelName);
+
     try {
       inFlightDownloadsRef.current.add(modelName);
       // Optimistically add to downloadingModels and seed 0% progress for immediate UI feedback
@@ -262,6 +281,10 @@ export function BuiltInModelManager({
 
   const cancelDownload = async (modelName: string) => {
     try {
+      if (getAutoDownloadingModel() === modelName) {
+        clearAutoDownloadingModel(modelName);
+        markAutoDownloadDismissed();
+      }
       await invoke('builtin_ai_cancel_download', { modelName });
       toast.info(`Download of ${modelName} cancelled`);
       inFlightDownloadsRef.current.delete(modelName);
@@ -317,8 +340,11 @@ export function BuiltInModelManager({
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
+      <div className="mb-4 space-y-1">
         <h4 className="text-sm font-bold">Built-in AI Models</h4>
+        <p className="text-xs text-muted-foreground">
+          Download any version below. If none is downloaded, Gemma 3 1B (smallest) downloads automatically.
+        </p>
       </div>
 
       <div
@@ -360,6 +386,11 @@ export function BuiltInModelManager({
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="min-w-0 break-words text-base font-bold leading-snug text-foreground">{model.display_name || model.name}</span>
+                    {model.name === SMALLEST_BUILTIN_SUMMARY_MODEL && (
+                      <span className="shrink-0 rounded bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                        Smallest • Auto
+                      </span>
+                    )}
                     {isAvailable && (
                       <>
                         <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-success">
