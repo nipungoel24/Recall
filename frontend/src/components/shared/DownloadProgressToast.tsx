@@ -83,6 +83,16 @@ function DownloadToastContent({
           <p className="text-sm font-medium text-foreground truncate">
             {download.displayName}
           </p>
+          {onDismiss && (
+            <button
+              type="button"
+              onClick={onDismiss}
+              aria-label={`Dismiss ${download.displayName} download notification`}
+              className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         {hasError ? (
@@ -187,7 +197,7 @@ export function useDownloadProgressToast() {
         />
       ),
       {
-        position: 'top-right',
+        position: 'bottom-right',
         id: toastId,
         duration: getDuration(),
       }

@@ -31,8 +31,8 @@ function ThemedToaster() {
   return (
     <Toaster
       theme={resolvedTheme}
-      position="bottom-center"
-      offset="5rem"
+      position="bottom-right"
+      offset="1.25rem"
       richColors
       closeButton
     />

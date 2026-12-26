@@ -42,4 +42,12 @@ describe('Built-in AI smallest-model auto-download fallback', () => {
     assert.match(summaryHook, /BuiltInAIAPI\.ensureDefaultModel\(\)/);
     assert.match(builtinApi, /SMALLEST_BUILTIN_SUMMARY_MODEL\s*=\s*'gemma3:1b'/);
   });
+
+  it('download popups and app notifications render cleanly in the bottom-right corner', () => {
+    const toastFile = read('src/components/shared/DownloadProgressToast.tsx');
+    const layoutFile = read('src/app/layout.tsx');
+    assert.match(toastFile, /position:\s*'bottom-right'/);
+    assert.doesNotMatch(toastFile, /position:\s*'top-right'/);
+    assert.match(layoutFile, /position="bottom-right"/);
+  });
 });
